@@ -8,7 +8,8 @@ An OP-Z engine is fixed-point C for the OP-Z's Blackfin DSP, made with [zoon](ht
 ## 1. Prerequisites
 
 - **An OP-Z** on OS 1.2.45 and a spare project: every engine is played on its author's own OP-Z before it is published.
-- **macOS or Linux**, with [git](https://git-scm.com), [Node.js](https://nodejs.org) 24 or later and the [GitHub CLI](https://cli.github.com) logged in (`gh auth login`).
+- **macOS or Linux**. On Windows, use [WSL](https://learn.microsoft.com/windows/wsl/install) 2 with Ubuntu (`wsl --install -d Ubuntu`) and follow the Linux lines inside it: the dev server and the lab run there, and open in your Windows browser at `localhost`, which also connects to the OP-Z.
+- [git](https://git-scm.com), [Node.js](https://nodejs.org) 24 or later and the [GitHub CLI](https://cli.github.com) logged in (`gh auth login`).
 - **A C toolchain** and the libraries the Blackfin toolchain builds with:
   - macOS: `xcode-select --install` and [Homebrew](https://brew.sh) (the setup script installs the rest).
   - Debian or Ubuntu: `sudo apt-get install build-essential curl git libgmp-dev libmpfr-dev libmpc-dev libisl-dev zlib1g-dev`
@@ -58,7 +59,7 @@ The rules an engine follows (integers only, no libc, what each callback may do, 
 
 1. Back up your OP-Z (zoon's app, and copy its content-mode disk).
 2. `npm run opz -- build engines/<name>`, then `npm run dev` and open http://localhost:5190: the device page offers your build.
-3. Install it on a spare project, **restart the OP-Z**, then play every preset, on its tracks, with the knobs moving. Remove it and install it again.
+3. Install it on a spare project, **restart the OP-Z**, then play every preset, on its tracks, with the knobs moving.
 
 Each new build you install: raise `engine_version` and `plug.version` together in `plug.json` (both under 128), or the OP-Z keeps the old one. Then restart.
 
