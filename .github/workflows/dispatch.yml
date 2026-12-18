@@ -1,0 +1,28 @@
+name: Deploy zoon's app
+
+# A push here changes the engines zoon's app lists: run zoon's Pages deploy, as a push there would. zoon's CI ignores
+# the community engines (this repository's CI checks them).
+on:
+  push:
+    branches: [main]
+    paths: ["engines/**", "README.md"]
+  workflow_dispatch:
+
+permissions: {}
+
+env:
+  # a fine-grained token with Actions read and write on zoon's repository
+  GH_TOKEN: ${{ secrets.ZOON_DISPATCH_TOKEN }}
+  ZOON_REPO: ${{ vars.ZOON_REPO || 'sinedied/zoon' }}
+
+jobs:
+  dispatch:
+    runs-on: ubuntu-latest
+    steps:
+      - name: ZOON_DISPATCH_TOKEN is missing
+        if: env.GH_TOKEN == ''
+        run: |
+          echo "::warning::ZOON_DISPATCH_TOKEN is missing: zoon's app was not redeployed"
+      - name: zoon's Pages deploy
+        if: env.GH_TOKEN != ''
+        run: gh workflow run pages.yml -R "$ZOON_REPO" --ref main
