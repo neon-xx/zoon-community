@@ -5,7 +5,7 @@ name: Deploy zoon's app
 on:
   push:
     branches: [main]
-    paths: ["engines/**", "README.md"]
+    paths: ["engines/**"]
   workflow_dispatch:
 
 permissions: {}

@@ -1,46 +1,44 @@
-# zoon-community
+<div align="center">
 
-Engines for the teenage engineering OP-Z, made by its users and shared through [zoon](https://github.com/sinedied/zoon). Install them from zoon's app: turn on **community** on its engines page, then pick them on the device page.
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/icons/zoon-dark.svg">
+    <img src="docs/icons/zoon.svg" alt="zoon" width="160">
+  </picture>
+  <br>community
+</h1>
 
-Each engine here passed zoon's automated checks (crash check, CPU budget, its own memory slot, its binary built from its source) and a review, and its author played it on an OP-Z. zoon's author hasn't tested them all: use them at your own risk, and back up your OP-Z first.
+**OP-Z engines made by its users, shared through zoon.**
+
+[![CI](https://img.shields.io/github/actions/workflow/status/sinedied/zoon-community/ci.yml?branch=main&style=flat-square&labelColor=3a3b3f&label=ci)](https://github.com/sinedied/zoon-community/actions/workflows/ci.yml) [![zoon](https://img.shields.io/badge/made_with-zoon-e8392c?style=flat-square&labelColor=3a3b3f)](https://github.com/sinedied/zoon) [![License](https://img.shields.io/badge/license-GPL--3.0--or--later-3b7cf0?style=flat-square&labelColor=3a3b3f)](LICENSE)
+
+[Install them](#install-them) · [Engines](engines/README.md) · [Make your own](start.md)
+
+</div>
+
+---
+
+Synths, drums and effects for the teenage engineering OP-Z, made by OP-Z users with [zoon](https://github.com/sinedied/zoon)'s SDK. They run on the official firmware and install from zoon's app, next to zoon's own engines.
+
+> *zoon-community is an independent project, not affiliated with teenage engineering. OP-Z is teenage engineering's product and trademark, and nothing here ships their firmware, engines, keys or artwork.*
+
+## Install them
+
+1. Open [zoon](https://sinedied.github.io/zoon/) and connect your OP-Z ([zoon's get started](https://github.com/sinedied/zoon#get-started): OS 1.2.45, the supported browsers).
+2. On the **engines** page, turn on **community**: each engine gets its page, and you can play it right there in the browser.
+3. **Back up**, then on the **device** page pick a slot: the community's engines are in their own band, under teenage engineering's.
+
+> [!WARNING]
+> Each engine passed zoon's automated checks (crash check, CPU budget, its own memory slot, its binary built from its source) and a review, and its author played it on an OP-Z. zoon's author hasn't tested them all: use them at your own risk, and back up your OP-Z first. Like zoon's, they can't be used alongside other custom engines (op-free and the like).
 
 ## Engines
 
-CPU: `opz cycles`, in cycles per sample (per voice for synths and drums).
-
-| Engine | Kind | Status | CPU |
-|---|---|---|---|
+The list, with each engine's status and CPU cost, is in [engines/README.md](engines/README.md). Each one's sounds and controls are documented on [zoon's engines page](https://sinedied.github.io/zoon/#/engines), with **community** on.
 
 ## Make your own
 
-1. Clone [zoon](https://github.com/sinedied/zoon) and set it up: `npm install`, then the Blackfin toolchain (`dev/toolchain/setup.sh`) and the WebAssembly one ([zoon's dev guide](https://github.com/sinedied/zoon/blob/main/dev/README.md)).
-2. Fork this repository, then from zoon: `npm run community -- --repo https://github.com/<you>/zoon-community.git`. It clones your fork into zoon's `community/` and links its engines among zoon's.
-3. With a coding agent, ask it to make, move or publish a community engine: zoon's `opz-engine-community` skill leads it. By hand: `npm run opz -- new <name> --community --kind synth|drum|fx --author <you>`, then zoon's engine guide.
-4. Publish: `npm run opz -- community verify engines/<name>` passes, then a pull request from a branch of your fork, with the template's checklist.
+Got an idea for a sound? Build it with zoon's SDK, play it on your OP-Z, and share it here: [start.md](start.md) takes you there step by step, on your own or with a coding agent.
 
-Commit in zoon's `community/` folder (`git -C community`), never in zoon itself.
+---
 
-## Rules
-
-- **One engine per pull request**: its folder and its rows in `README.md` and `memory-slots.md`, nothing else.
-- **Slots and plug ids are forever**: an OP-Z keeps every engine it loaded. Never change them once installed, except with `opz community move` when another contribution took your slot first.
-- **Played on your own OP-Z**, installed from zoon's app, every preset played, removed and installed again. Its CPU within budget, no crash check error, no exception.
-- **Its binary is its source's**: `dist/` comes from `opz catalog`, and CI rebuilds it and must get the same bytes.
-- **Original work**, or ported code under a GPL-compatible license, credited in its README. No teenage engineering material (firmware, engines, samples) and no port of closed-source software.
-- **Licensed GPL-3.0-or-later**, like zoon: by contributing an engine, you license it so.
-
-## Folder layout
-
-The same as zoon's engines:
-
-```text
-engines/<name>/
-  plug.json      the manifest, with its "doc" block (zoon's engines page) and its "author" (your GitHub handle)
-  presets.json   the presets
-  <name>.c       the engine, its design, numbers and CPU in its header
-  README.md      the short card: icon, title, status badge, a one- or two-sentence description, any credit line
-  CHANGELOG.md   what a player hears changed in each plug.version
-  icon.svg       its icon on zoon's engines page
-  tests/         simulator scenarios (*.scn) and their golden renders (golden/*.sha256)
-  dist/          <name>.engine and <name>.wasm, written by opz catalog
-```
+⭐ Like it? Star [zoon](https://github.com/sinedied/zoon) and this repository.

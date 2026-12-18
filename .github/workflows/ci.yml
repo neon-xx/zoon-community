@@ -38,10 +38,10 @@ jobs:
           set -eu
           files=$(git diff --name-only "$BASE...HEAD")
           printf '%s\n' "$files"
-          outside=$(printf '%s\n' "$files" | grep -vE '^(engines/[a-z0-9_]+/|README\.md$|memory-slots\.md$)' || true)
+          outside=$(printf '%s\n' "$files" | grep -vE '^(engines/[a-z0-9_]+/|engines/README\.md$|memory-slots\.md$)' || true)
           engines=$(printf '%s\n' "$files" | sed -nE 's#^engines/([a-z0-9_]+)/.*#\1#p' | sort -u)
           if [ -n "$outside" ]; then
-            echo "::error::a contribution changes only its engine folder, README.md and memory-slots.md: $outside"
+            echo "::error::a contribution changes only its engine folder, engines/README.md and memory-slots.md: $outside"
             exit 1
           fi
           if [ "$(printf '%s\n' "$engines" | grep -c .)" -gt 1 ]; then
