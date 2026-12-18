@@ -76,7 +76,7 @@ An update of a published engine: both versions raised, a `CHANGELOG.md` line, st
 ## Rules
 
 - **One engine per pull request**: its folder and its rows in `engines/README.md` and `memory-slots.md`, nothing else.
-- **Played on your own OP-Z**, installed from zoon's app, every preset played, removed and installed again.
+- **Played on your own OP-Z**, installed from zoon's app, every preset played.
 - **Its slot and plug id are forever** once an OP-Z loaded it: never change them, except with `opz community move` when another contribution took your slot first.
 - **Within the CPU budget, no crash check error**: no exception.
 - **Its binary is its source's**: `dist/` comes from `opz catalog`, and CI rebuilds it and must get the same bytes.
