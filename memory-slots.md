@@ -4,7 +4,7 @@ Every OP-Z engine is linked for one fixed memory window, its slot, and an OP-Z k
 
 | Class | Slots, in allocation order | Plug ids |
 |---|---|---|
-| 5 KB | 63, 64, 65, 67, 69, 71, 90 | 62500–62899 |
+| 5 KB | 63, 64, 65, 67, 69, 71, 90–255 | 62500–62899 |
 | 10 KB | 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43 | |
 
 **A slot and a plug id are forever** once an engine has been installed on an OP-Z: keep them. When another contribution took your slot first (two pull requests at once), `npm run opz -- community move engines/<name>` moves yours to the next free one, its versions raised.
