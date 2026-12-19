@@ -37,7 +37,7 @@ The list is in [engines/README.md](engines/README.md) with each engine's status 
 
 ## Make your own
 
-Got an idea for a sound? You can build it with zoon's SDK, test and tweak it in the lab, play it on your OP-Z, and share it here. Read [start.md](start.md) for a step by step guide, or point your coding agent at it:
+Got an idea? You can build it with zoon's SDK, test and tweak it in the lab, play it on your OP-Z, and share it here if you think it can be interesting for others. Read [start.md](start.md) for a step by step guide, or point your coding agent at it:
 
 **macOS, Linux, or WSL (bash)**
 
