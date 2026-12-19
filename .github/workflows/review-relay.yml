@@ -1,0 +1,30 @@
+name: Review relay
+
+# CI finished on a pull request: ask review-engine.md to review it. A review workflow can't start from a fork's pull
+# request event itself (no secrets, and before CI is done), so this one hands it the pull request number. It runs in
+# this repository's context and never checks out or runs the pull request's code.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+permissions:
+  contents: write # repository_dispatch
+  pull-requests: read
+
+jobs:
+  relay:
+    if: github.event.workflow_run.event == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const sha = context.payload.workflow_run.head_sha;
+            // workflow_run.pull_requests is empty for forks: find it by its head commit
+            const prs = await github.paginate(github.rest.pulls.list, { owner, repo, state: 'open', per_page: 100 });
+            const pr = prs.find((p) => p.head.sha === sha);
+            if (!pr) return core.info(`no open pull request at ${sha}`);
+            await github.rest.repos.createDispatchEvent({ owner, repo, event_type: 'review-engine', client_payload: { pr: String(pr.number) } });
+            core.info(`review of #${pr.number} requested`);

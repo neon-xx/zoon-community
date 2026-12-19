@@ -2,56 +2,45 @@
 description: Reviews each community engine pull request once its CI has finished, and approves it or requests changes. The review instructions are this file's body (no recompile needed to edit them).
 
 on:
-  # every 10 minutes, the step below picks the oldest open pull request changing engines/ whose CI has finished on
-  # its head commit and that has no review from this workflow on that commit yet: a new push gets a new review
-  schedule: every 10 minutes
+  # review-relay.yml sends this when CI finishes on a pull request: the step below reviews it if it changes engines/
+  # and has no review from this workflow on its head commit yet, so each push gets one review
+  repository_dispatch:
+    types: [review-engine]
   workflow_dispatch:
     inputs:
       pr:
         description: Pull request number to review now
         required: true
+  # repository_dispatch's sender is review-relay.yml's GITHUB_TOKEN
+  bots: ["github-actions[bot]"]
   permissions:
     actions: read
     contents: read
     pull-requests: read
   steps:
-    - name: Pick a pull request
+    - name: Check the pull request
       id: pick
       uses: actions/github-script@v9
       with:
         script: |
           const { owner, repo } = context.repo;
-          const bot = 'github-actions[bot]';
-          const input = context.payload.inputs?.pr;
-          if (!input) {
-            // circuit breaker: 3 failed scheduled runs in a row stop the schedule until a manual run succeeds
-            const { data } = await github.rest.actions.listWorkflowRuns({ owner, repo, workflow_id: 'review-engine.lock.yml', status: 'completed', per_page: 3 });
-            if (data.workflow_runs.length === 3 && data.workflow_runs.every((r) => r.conclusion === 'failure')) {
-              core.warning('the last 3 runs failed: run it by hand to resume');
-              return;
-            }
+          const manual = context.eventName === 'workflow_dispatch';
+          const number = Number(manual ? context.payload.inputs.pr : context.payload.client_payload?.pr);
+          const { data: pr } = await github.rest.pulls.get({ owner, repo, pull_number: number });
+          const sha = pr.head.sha;
+          const { data: { workflow_runs: runs } } = await github.rest.actions.listWorkflowRunsForRepo({ owner, repo, head_sha: sha, event: 'pull_request' });
+          const ci = runs.find((r) => r.name === 'CI');
+          if (!manual) {
+            if (pr.state !== 'open' || pr.draft || ci?.status !== 'completed') return;
+            const files = await github.paginate(github.rest.pulls.listFiles, { owner, repo, pull_number: number, per_page: 100 });
+            if (!files.some((f) => f.filename.startsWith('engines/'))) return;
+            const reviews = await github.paginate(github.rest.pulls.listReviews, { owner, repo, pull_number: number, per_page: 100 });
+            if (reviews.some((r) => r.user?.login === 'github-actions[bot]' && r.commit_id === sha)) return;
           }
-          const prs = input
-            ? [(await github.rest.pulls.get({ owner, repo, pull_number: Number(input) })).data]
-            : await github.paginate(github.rest.pulls.list, { owner, repo, state: 'open', sort: 'created', direction: 'asc', per_page: 100 });
-          for (const pr of prs) {
-            if (pr.state !== 'open' || (pr.draft && !input)) continue;
-            const sha = pr.head.sha;
-            const { data: { workflow_runs: runs } } = await github.rest.actions.listWorkflowRunsForRepo({ owner, repo, head_sha: sha, event: 'pull_request' });
-            const ci = runs.find((r) => r.name === 'CI');
-            if (!input) {
-              if (ci?.status !== 'completed') continue;
-              const files = await github.paginate(github.rest.pulls.listFiles, { owner, repo, pull_number: pr.number, per_page: 100 });
-              if (!files.some((f) => f.filename.startsWith('engines/'))) continue;
-              const reviews = await github.paginate(github.rest.pulls.listReviews, { owner, repo, pull_number: pr.number, per_page: 100 });
-              if (reviews.some((r) => r.user?.login === bot && r.commit_id === sha)) continue;
-            }
-            core.setOutput('pr', String(pr.number));
-            core.setOutput('sha', sha);
-            core.setOutput('ci', ci ? (ci.status === 'completed' ? ci.conclusion : 'not finished') : 'not run');
-            core.setOutput('ci_url', ci?.html_url ?? 'none');
-            return;
-          }
+          core.setOutput('pr', String(number));
+          core.setOutput('sha', sha);
+          core.setOutput('ci', ci ? (ci.status === 'completed' ? ci.conclusion : 'not finished') : 'not run');
+          core.setOutput('ci_url', ci?.html_url ?? 'none');
 
 jobs:
   pre-activation:
@@ -64,8 +53,9 @@ jobs:
 if: needs.pre_activation.outputs.pr != ''
 
 concurrency:
-  group: review-engine
+  group: review-engine-${{ github.event.client_payload.pr || inputs.pr }}
   cancel-in-progress: false
+  job-discriminator: ${{ github.event.client_payload.pr || inputs.pr }}
 
 engine:
   id: copilot
