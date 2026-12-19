@@ -83,5 +83,5 @@ An update of a published engine: both versions raised, a `CHANGELOG.md` line, st
 - **Within the CPU budget, no crash check error**: no exception.
 - **Its binary is its source's**: `dist/` comes from `opz catalog` (`dist/<name>.wasm` with `dev/toolchain/wasi-sdk.sh`'s wasi-sdk), and CI rebuilds it and must get the same bytes.
 - **Its code reaches nothing but the SDK**: the SDK's headers and its own files, asm only inside `#if defined(__bfin__)`, no other kind of file in its folder.
-- **Original work**, or ported code under a GPL-compatible license, credited in its README. No teenage engineering material (firmware, engines, samples) and no port of closed-source software.
+- **Original work**, or ported code under a GPL-compatible license, credited in its README. zoon's own code (the SDK, its helpers and templates, used or adapted) needs no credit. No teenage engineering material (firmware, engines, samples) and no port of closed-source software.
 - **GPL-3.0-or-later**, like zoon: by contributing an engine, you license it so.
