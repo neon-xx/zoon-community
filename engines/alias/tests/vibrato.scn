@@ -1,0 +1,21 @@
+# alias: release's vibrato half on long notes: release 60 (gentle), 105, 127 (the deepest), a legato glide that keeps it
+# going, and release 0 (none).
+allow p2
+tempo 120
+steps 40
+tail 1.5
+track lead
+preset 32 0 0 180 255 60 0 0 128 0 128 200 0 128 100 255 0 0
+note 0 A4 7 100
+param release 105 8
+note 8 A4 7 100
+param release 127 16
+note 16 A4 7 100
+param release 0 24
+param note_style 200 24
+key 24 C5 14 100
+key 30 E5 6 100
+expect sound 0 7
+expect sound 16 23
+expect sound 24 38
+expect idle 50

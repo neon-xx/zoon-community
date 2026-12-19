@@ -1,0 +1,277 @@
+{
+  "name": "alias",
+  "kind": "synth",
+  "summary": "Chiptune invader, firing tracker arpeggios and laser sweeps.",
+  "memoryslot": 63,
+  "cflags": ["-mspecld-anomaly", "-mcsync-anomaly"],
+  "engine_version": 5,
+  "plug": {
+    "id": 62500,
+    "version": 5,
+    "name": "alias",
+    "trackmask": 240,
+    "flags": 0,
+    "parameter_names": ["wave", "arp"]
+  },
+  "presets": "presets.json",
+  "author": "sinedied",
+  "tweaks": [
+    {
+      "name": "g_square",
+      "default": 71,
+      "min": 0,
+      "max": 200,
+      "unit": "%",
+      "description": "the pulse's gain at 50 %"
+    },
+    {
+      "name": "g_pulse",
+      "default": 80,
+      "min": 0,
+      "max": 200,
+      "unit": "%",
+      "description": "the pulse's gain at 25 %"
+    },
+    {
+      "name": "g_thin",
+      "default": 100,
+      "min": 0,
+      "max": 200,
+      "unit": "%",
+      "description": "the pulse's gain at 12.5 %"
+    },
+    {
+      "name": "g_narrow",
+      "default": 120,
+      "min": 0,
+      "max": 200,
+      "unit": "%",
+      "description": "the pulse's gain at 6.25 %"
+    },
+    {
+      "name": "g_tri",
+      "default": 64,
+      "min": 0,
+      "max": 200,
+      "unit": "%",
+      "description": "the 4-bit triangle and saw's gain"
+    },
+    {
+      "name": "g_sine",
+      "default": 56,
+      "min": 0,
+      "max": 200,
+      "unit": "%",
+      "description": "the 4-bit sine's gain"
+    },
+    {
+      "name": "g_noise",
+      "default": 57,
+      "min": 0,
+      "max": 200,
+      "unit": "%",
+      "description": "the noise's gain"
+    },
+    {
+      "name": "g_metal",
+      "default": 60,
+      "min": 0,
+      "max": 200,
+      "unit": "%",
+      "description": "the metal loops' gain"
+    },
+    {
+      "name": "noise_oct",
+      "default": 4,
+      "min": 2,
+      "max": 9,
+      "unit": "octaves",
+      "description": "the noise register's clock over the note"
+    },
+    {
+      "name": "sweep_slow",
+      "default": -1,
+      "min": -4,
+      "max": 3,
+      "unit": "log2 oct/s",
+      "description": "the slowest sweep, at the start of each sweep zone"
+    },
+    {
+      "name": "sweep_fast",
+      "default": 6,
+      "min": 2,
+      "max": 7,
+      "unit": "log2 oct/s",
+      "description": "the fastest sweep, at the end of each sweep zone"
+    },
+    {
+      "name": "sweep_range",
+      "default": 60,
+      "min": 12,
+      "max": 72,
+      "unit": "semitones",
+      "description": "how far a sweep goes from the note before it holds"
+    },
+    {
+      "name": "vib_rate",
+      "default": 60,
+      "min": 10,
+      "max": 150,
+      "unit": "×0.1 Hz",
+      "description": "the vibrato's rate"
+    },
+    {
+      "name": "vib_delay",
+      "default": 200,
+      "min": 0,
+      "max": 1000,
+      "unit": "ms",
+      "description": "the vibrato's delay after the note starts"
+    },
+    {
+      "name": "vib_max",
+      "default": 100,
+      "min": 10,
+      "max": 300,
+      "unit": "cents",
+      "description": "the vibrato's depth at release 255"
+    },
+    {
+      "name": "pwm_rate",
+      "default": 20,
+      "min": 5,
+      "max": 100,
+      "unit": "×0.1 Hz",
+      "description": "release's PWM rate"
+    }
+  ],
+  "doc": {
+    "type": "jaggy console bleeps",
+    "p1": {
+      "text": "Five waves, each changing across its zone: pulse narrows, sine crunches, triangle turns saw, noise brightens, metal roughens.",
+      "zones": [
+        {
+          "to": 95,
+          "name": "pulse"
+        },
+        {
+          "to": 127,
+          "name": "sine"
+        },
+        {
+          "to": 191,
+          "name": "triangle"
+        },
+        {
+          "to": 231,
+          "name": "noise"
+        },
+        {
+          "to": 255,
+          "name": "metal"
+        }
+      ]
+    },
+    "p2": {
+      "text": "Each chord plays four patterns: up, up over two octaves, ping-pong, ping-pong over two octaves.",
+      "zones": [
+        {
+          "to": 32,
+          "name": "octave"
+        },
+        {
+          "to": 64,
+          "name": "fifth"
+        },
+        {
+          "to": 96,
+          "name": "major"
+        },
+        {
+          "to": 128,
+          "name": "minor"
+        },
+        {
+          "to": 160,
+          "name": "sus4"
+        },
+        {
+          "to": 192,
+          "name": "maj7"
+        },
+        {
+          "to": 224,
+          "name": "min7"
+        },
+        {
+          "to": 255,
+          "name": "dim"
+        }
+      ]
+    },
+    "knobs": {
+      "attack": {
+        "text": "Attack time, then sound variants: sample rate reduction, pitch sweep down or up.",
+        "zones": [
+          {
+            "to": 63,
+            "name": "attack"
+          },
+          {
+            "to": 127,
+            "name": "srr"
+          },
+          {
+            "to": 191,
+            "name": "sweep down"
+          },
+          {
+            "to": 255,
+            "name": "sweep up"
+          }
+        ]
+      },
+      "decay": {
+        "text": "First half changes decay, and no sustain. Second half changes release with sustain.",
+        "zones": [
+          {
+            "to": 127,
+            "name": "pluck"
+          },
+          {
+            "to": 255,
+            "name": "hold"
+          }
+        ]
+      },
+      "sustain": {
+        "name": "arp rate",
+        "text": "Arpeggio speed, synced to the tempo, then in console frames.",
+        "zones": [
+          {
+            "to": 127,
+            "name": "tempo"
+          },
+          {
+            "to": 255,
+            "name": "frames"
+          }
+        ]
+      },
+      "release": {
+        "name": "motion",
+        "text": "Delayed vibrato or PWM slowly moving the wave inside its zone.",
+        "zones": [
+          {
+            "to": 127,
+            "name": "vibrato"
+          },
+          {
+            "to": 255,
+            "name": "pwm"
+          }
+        ]
+      }
+    }
+  }
+}

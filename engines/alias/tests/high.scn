@@ -1,0 +1,27 @@
+# alias: the pulses up the keyboard: band-limited up to 5.5 kHz (F8), the fundamental alone from there, a slow up
+# sweep crossing it on a held note, and the triangle stepping at the top.
+allow p2
+tempo 120
+steps 32
+tail 1.0
+track lead
+preset 32 0 0 150 255 0 0 0 128 0 128 200 0 128 100 255 0 0
+note 0 C6 2 100
+note 2 C7 2 100
+note 4 E8 2 100
+note 6 G8 2 100
+note 8 C9 2 100
+param p1 64 10
+note 10 C8 2 100
+param p1 0 12
+note 12 G8 2 100
+param attack 215 14
+note 14 C8 12 100
+param attack 0 28
+param p1 128 28
+note 28 C8 2 100
+note 30 G9 2 100
+expect sound 0 10
+expect sound 14 26
+expect sound 28 29
+expect idle 40

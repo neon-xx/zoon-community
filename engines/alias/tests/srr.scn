@@ -1,0 +1,35 @@
+# alias: the attack's sample-rate reduction (64..127, an instant attack): none at 64, then down to about 710 Hz at 127, on
+# the square, the triangle, noise and metal, a high note, and with the vibrato and the PWM.
+allow p2
+tempo 120
+steps 40
+tail 1.0
+track lead
+preset 0 0 64 150 255 0 0 0 128 0 128 200 0 128 100 255 0 0
+note 0 C4 3 100
+param attack 96 4
+note 4 C4 3 100
+param attack 127 8
+note 8 C4 3 100
+param p1 128 12
+note 12 C4 3 100
+param p1 211 16
+note 16 C4 3 100
+param p1 243 20
+note 20 C4 3 100
+param p1 32 24
+param attack 110 24
+note 24 C7 3 100
+param release 60 28
+note 28 A4 6 100
+param release 200 34
+note 34 C4 3 100
+expect sound 0 2
+expect sound 8 10
+expect sound 12 14
+expect sound 16 18
+expect sound 20 22
+expect sound 24 26
+expect sound 28 33
+expect sound 34 36
+expect idle 46

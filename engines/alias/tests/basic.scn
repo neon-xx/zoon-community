@@ -1,0 +1,62 @@
+# alias: P1's zones on lead, held then released: the pulse at 50, 25, 12.5 and 6.25 %, the 4-bit sine at 4, 3 and
+# 2 bits, the triangle, half way to the saw, the saw (held from 184), noise dark, centred and bright, metal's three
+# loops. Sound while held, silence after a short release, every voice freed, one voice's level. The arpeggio starts
+# on the root, so the contract's one-block P2 probe can't hear it (allow p2): arp.scn does.
+allow p2
+tempo 120
+steps 68
+tail 1.0
+track lead
+#      P1  P2  A  D   S   R  fx1 fx2 flt res pan lvl por lfo: depth speed target shape  style
+preset 0   0   0  135 255 0  0   0   128 0   128 200 0   128 100 255 0 0
+note 0 C4 3 127
+param p1 32 4
+note 4 C4 3 127
+param p1 64 8
+note 8 C4 3 127
+param p1 95 12
+note 12 C4 3 127
+param p1 96 16
+note 16 C4 3 127
+param p1 108 20
+note 20 C4 3 127
+param p1 122 24
+note 24 C4 3 127
+param p1 128 28
+note 28 C3 3 127
+param p1 160 32
+note 32 C3 3 127
+param p1 186 36
+note 36 C3 3 127
+param p1 192 40
+note 40 C4 3 127
+param p1 211 44
+note 44 C4 3 127
+param p1 231 48
+note 48 C4 3 127
+param p1 235 52
+note 52 C4 3 127
+param p1 243 56
+note 56 C4 3 127
+param p1 251 60
+note 60 C4 3 127
+note 64 C6 3 127
+expect sound   0 2
+expect silence 3.5 4         # hold with release index 0 (decay 135): silent within a step
+expect sound   4 6
+expect sound   8 10
+expect sound   12 14
+expect sound   16 18
+expect sound   20 22
+expect sound   24 26
+expect sound   28 30
+expect sound   32 34
+expect sound   36 38
+expect sound   40 42
+expect sound   44 46
+expect sound   48 50
+expect sound   52 54
+expect sound   56 58
+expect sound   60 62
+expect idle    68
+expect voice_peak_below -8

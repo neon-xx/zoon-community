@@ -1,0 +1,26 @@
+# alias: noise (its centre colour) and metal (93 steps) across the keyboard: a low rumble, a snare, a hi-hat,
+# metal from a low buzz to a high clang, past the top of the keyboard.
+allow p2
+tempo 120
+steps 24
+tail 1.0
+track lead
+preset 211 0 0 60 255 0 0 0 128 0 128 200 0 128 100 255 0 0
+note 0 C2 2 127
+note 2 C4 2 127
+note 4 C7 2 127
+note 6 G9 2 127
+param p1 243 8
+note 8 C2 2 127
+note 10 C4 2 127
+note 12 C6 2 127
+note 14 G9 2 127
+param p1 211 16
+param attack 180 16
+note 16 C5 4 127
+expect sound 0 1
+expect sound 4 5
+expect sound 8 9
+expect sound 12 13
+expect sound 16 17
+expect idle 30

@@ -1,0 +1,15 @@
+# alias: the OS's fallback bytes for a synth track (P1 0, P2 0, attack 1, decay 20, sustain 255, release 60): what a
+# fresh pattern plays after a restart. A short square pluck: no sweep, no arpeggio, the vibrato too late to be heard.
+allow p2
+tempo 120
+steps 16
+tail 1.0
+track lead
+preset 0 0 1 20 255 60 0 0 127 0 127 128 0 128 100 255 0 0
+note 0 C4 2 100
+note 4 E4 2 100
+note 8 G4 2 100
+note 12 C5 2 100
+expect sound 0 1
+expect sound 12 13
+expect idle 20

@@ -1,0 +1,28 @@
+# alias: the attack knob's sweeps. A triangle kick (the fastest drop, a short pluck), a laser (a pulse down at the
+# middle of the zone), a slow dive held to its floor, then up sweeps, the fastest one rising past C9 (the key gain
+# fades it out).
+allow p2
+tempo 120
+steps 32
+tail 2.0
+track lead
+preset 128 0 191 30 255 0 0 0 128 0 128 200 0 128 100 255 0 0
+note 0 C4 1 127
+note 2 C4 1 127
+param p1 64 4
+param attack 160 4
+param decay 60 4
+note 4 C5 3 127
+param attack 128 8
+param decay 200 8
+note 8 C5 8 127
+param p1 21 16
+param attack 200 16
+note 16 C4 6 127
+param attack 255 24
+note 24 C4 6 127
+expect sound 0 1
+expect sound 4 6
+expect sound 8 15
+expect sound 16 21
+expect idle 46

@@ -1,0 +1,18 @@
+# alias: the legato note style (byte 17 >= 171) moves the sounding voice to each new note without a new onNoteOn: the
+# pitch follows every block, the arpeggio (octave up, one frame) keeps going. Then mono (86..170) through the host's
+# fade, each note restarting the arpeggio.
+allow p2
+tempo 120
+steps 16
+tail 1.5
+track bass
+preset 0 4 0 160 255 0 0 0 128 0 128 200 0 128 100 255 0 255
+note 0 C3 3 100
+note 2 G3 3 100
+note 4 C4 2 100
+param note_style 128 6
+note 8 C3 4 100
+note 10 E3 4 100
+expect sound 0 6
+expect sound 8 14
+expect idle 30
