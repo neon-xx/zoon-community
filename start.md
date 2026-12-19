@@ -72,6 +72,8 @@ With an agent: ask it to publish `<name>`: the `opz-engine-community` skill runs
 3. `npm run opz -- community verify engines/<name>`: every step passes. It is what CI runs.
 4. Commit in `community/`, push the branch to your fork and open a pull request to `sinedied/zoon-community` with the template's checklist, the summary of `npm run -s opz -- community verify engines/<name> --markdown` and screenshots of its engines page entry.
 
+Once CI has run, an automated review approves the pull request or requests changes. Fix what it asks and push: it reviews each new push again. A maintainer merges it.
+
 An update of a published engine: both versions raised, a `CHANGELOG.md` line, steps 2 to 4 again.
 
 ## Rules

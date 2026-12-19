@@ -1,4 +1,4 @@
-<!-- One engine per pull request (start.md § Rules). Title: "feat: add <name>" (or "fix: <name> v<n>"). -->
+<!-- One engine per pull request (start.md § Rules). Title: "feat: add <name>" (or "fix: <name> v<n>"). Once CI has run, an automated review approves it or requests changes, then a maintainer merges. -->
 
 <!-- One or two sentences: what it sounds like. -->
 
