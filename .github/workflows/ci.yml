@@ -18,8 +18,6 @@ env:
   # zoon's repository (its SDK, simulator and dev CLI): vars.ZOON_REPO while it is private, read with the
   # ZOON_DEPLOY_KEY secret (a read-only deploy key); none needed once it is public
   ZOON_REPO: ${{ vars.ZOON_REPO || 'sinedied/zoon' }}
-  # zoon's WebAssembly toolchain (dev/sim/README.md)
-  WASI_SDK_VERSION: "34"
 
 jobs:
   scope:
@@ -74,19 +72,11 @@ jobs:
         id: wasi-sdk
         uses: actions/cache@v6
         with:
-          path: ~/wasi-sdk
-          key: wasi-sdk-${{ env.WASI_SDK_VERSION }}-x86_64-linux
-      - name: Install wasi-sdk
+          path: ~/opt/wasi-sdk
+          key: wasi-sdk-${{ hashFiles('dev/toolchain/wasi-sdk.sh') }}-x86_64-linux
+      - name: Install wasi-sdk (once per wasi-sdk.sh, dev/sim/Makefile finds it in ~/opt/wasi-sdk)
         if: steps.wasi-sdk.outputs.cache-hit != 'true'
-        run: |
-          mkdir -p ~/wasi-sdk
-          curl -sSLf "https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-${WASI_SDK_VERSION}/wasi-sdk-${WASI_SDK_VERSION}.0-x86_64-linux.tar.gz" \
-            | tar -xz --strip-components=1 -C ~/wasi-sdk
-      - name: Use wasi-sdk for the WebAssembly builds
-        run: |
-          echo "WASM_CC=$HOME/wasi-sdk/bin/clang" >> "$GITHUB_ENV"
-          echo "WASM_LD=$HOME/wasi-sdk/bin/wasm-ld" >> "$GITHUB_ENV"
-          echo "WASI_SYSROOT=$HOME/wasi-sdk/share/wasi-sysroot" >> "$GITHUB_ENV"
+        run: dev/toolchain/wasi-sdk.sh
       - name: The Blackfin toolchain's libraries
         run: sudo apt-get install -y -qq libgmp-dev libmpfr-dev libmpc-dev libisl-dev zlib1g-dev
       - name: Cache the Blackfin toolchain

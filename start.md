@@ -13,9 +13,7 @@ An OP-Z engine is fixed-point C for the OP-Z's Blackfin DSP, made with [zoon](ht
 - **A C toolchain** and the libraries the Blackfin toolchain builds with:
   - macOS: `xcode-select --install` and [Homebrew](https://brew.sh) (the setup script installs the rest).
   - Debian or Ubuntu: `sudo apt-get install build-essential curl git libgmp-dev libmpfr-dev libmpc-dev libisl-dev zlib1g-dev`
-- **WebAssembly** (the lab, the engines page's player, `opz catalog`):
-  - macOS: `brew install llvm lld wasi-libc wasi-runtimes`
-  - Linux: [wasi-sdk](https://github.com/WebAssembly/wasi-sdk/releases) 34, with `WASM_CC`, `WASM_LD` and `WASI_SYSROOT` set to its `bin/clang`, `bin/wasm-ld` and `share/wasi-sysroot`.
+- **WebAssembly** (the lab, the engines page's player, `opz catalog`): step 2's `dev/toolchain/wasi-sdk.sh` installs [wasi-sdk](https://github.com/WebAssembly/wasi-sdk), the release CI builds with, so your `dist/<name>.wasm` is the one CI gets.
 
 ## 2. Get zoon and your fork
 
@@ -24,7 +22,8 @@ gh repo fork sinedied/zoon-community --clone=false
 git clone https://github.com/sinedied/zoon.git
 cd zoon
 npm install
-dev/toolchain/setup.sh   # the Blackfin toolchain, in ~/opt/bfin-elf: it builds GCC, give it time
+dev/toolchain/setup.sh     # the Blackfin toolchain, in ~/opt/bfin-elf: it builds GCC, give it time
+dev/toolchain/wasi-sdk.sh  # the WebAssembly toolchain CI uses, in ~/opt/wasi-sdk
 npm run community -- --repo https://github.com/<you>/zoon-community.git
 git -C community remote add upstream https://github.com/sinedied/zoon-community.git
 ```
@@ -69,7 +68,7 @@ With an agent: ask it to publish `<name>`: the `opz-engine-community` skill runs
 
 1. Its `icon.svg` and its `"doc"` block (zoon's [opz-engine-docs](https://github.com/sinedied/zoon/blob/main/.agents/skills/opz-engine-docs/SKILL.md) skill has the format), its README card with your credit line, its `CHANGELOG.md`.
 2. `npm run opz -- release engines/<name>`, its CPU (from `opz cycles`) in its row of `engines/README.md`, then `npm run opz -- build engines/<name>` and `npm run opz -- catalog engines/<name>`.
-3. `npm run opz -- community verify engines/<name>`: every step passes. It is what CI runs.
+3. `git pull` in zoon (CI verifies with zoon's latest main), then `npm run opz -- community verify engines/<name>`: every step passes, with no warning on `zoon` or `wasm`. It is what CI runs.
 4. Commit in `community/`, push the branch to your fork and open a pull request to `sinedied/zoon-community` with the template's checklist, the summary of `npm run -s opz -- community verify engines/<name> --markdown` and screenshots of its engines page entry.
 
 Once CI has run, an automated review approves the pull request or requests changes. Fix what it asks and push: it reviews each new push again. A maintainer merges it.
@@ -82,7 +81,7 @@ An update of a published engine: both versions raised, a `CHANGELOG.md` line, st
 - **Played on your own OP-Z**, installed from zoon's app, every preset played.
 - **Its slot and plug id are forever** once an OP-Z loaded it: never change them, except with `opz community move` when another contribution took your slot first.
 - **Within the CPU budget, no crash check error**: no exception.
-- **Its binary is its source's**: `dist/` comes from `opz catalog`, and CI rebuilds it and must get the same bytes.
+- **Its binary is its source's**: `dist/` comes from `opz catalog` (`dist/<name>.wasm` with `dev/toolchain/wasi-sdk.sh`'s wasi-sdk), and CI rebuilds it and must get the same bytes.
 - **Its code reaches nothing but the SDK**: the SDK's headers and its own files, asm only inside `#if defined(__bfin__)`, no other kind of file in its folder.
 - **Original work**, or ported code under a GPL-compatible license, credited in its README. No teenage engineering material (firmware, engines, samples) and no port of closed-source software.
 - **GPL-3.0-or-later**, like zoon: by contributing an engine, you license it so.
