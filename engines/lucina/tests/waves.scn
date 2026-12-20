@@ -1,0 +1,14 @@
+# lucina: P1 through every wave (saw, saw + pulse, PWM pulse, + sub) on a held note, the filter open, then low.
+tempo 120
+steps 32
+tail 1.0
+track lead
+preset 0 0 0 40 255 20 0 0 100 0 0 128 0 128 100 255 0 0
+sweep p1 0 255 0 16
+note 0 A2 15 100
+param filter 50 16
+sweep p1 255 0 16 32
+note 16 A3 15 100
+expect sound 0 15
+expect sound 16 31
+expect idle 40

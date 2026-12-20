@@ -1,0 +1,49 @@
+{
+  "name": "lucina",
+  "kind": "synth",
+  "summary": "Classic 80s keys for warm chords and bouncing basses, with a slow stereo swirl.",
+  "memoryslot": 64,
+  "cflags": ["-mspecld-anomaly", "-mcsync-anomaly"],
+  "engine_version": 2,
+  "plug": {
+    "id": 62501,
+    "version": 2,
+    "name": "lucina",
+    "trackmask": 240,
+    "flags": 4,
+    "parameter_names": ["wave", "env"]
+  },
+  "presets": "presets.json",
+  "doc": {
+    "type": "lush chorus poly",
+    "p1": {
+      "text": "From saw to a modulated pulse, then adds a sub.",
+      "zones": [
+        { "to": 85, "name": "+ pulse" },
+        { "to": 170, "name": "pulse" },
+        { "to": 255, "name": "+ sub" }
+      ]
+    },
+    "p2": { "text": "Filter envelope depth." },
+    "knobs": {
+      "filter": {
+        "text": "Low-pass cutoff, then a high-pass with the low-pass open.",
+        "zones": [
+          { "to": 128, "name": "low-pass" },
+          { "to": 255, "name": "high-pass" }
+        ]
+      },
+      "pan": {
+        "name": "chorus",
+        "text": "Chorus mix, then through its faster modes.",
+        "zones": [
+          { "to": 128, "name": "mix" },
+          { "to": 192, "name": "mode II" },
+          { "to": 255, "name": "mode I+II" }
+        ]
+      }
+    },
+    "keys": false
+  },
+  "author": "neon-xx"
+}
