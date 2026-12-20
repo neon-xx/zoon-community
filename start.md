@@ -67,13 +67,15 @@ Each new build you install: raise `engine_version` and `plug.version` together i
 With an agent: ask it to publish `<name>`: the `opz-engine-community` skill runs the checklist. By hand:
 
 1. Its `icon.svg` and its `"doc"` block (zoon's [opz-engine-docs](https://github.com/sinedied/zoon/blob/main/.agents/skills/opz-engine-docs/SKILL.md) skill has the format), its README card with your credit line, its `CHANGELOG.md`.
-2. `npm run opz -- release engines/<name>`, its CPU (from `opz cycles`) in its row of `engines/README.md`, then `npm run opz -- build engines/<name>` and `npm run opz -- catalog engines/<name>`.
-3. `git pull` in zoon (CI verifies with zoon's latest main), then `npm run opz -- community verify engines/<name>`: every step passes, with no warning on `zoon` or `wasm`. It is what CI runs.
+2. `npm run opz -- release engines/<name>` sets `sdk_version` in `plug.json` on the first release. Enter the CPU (from `opz cycles`) in its row of `engines/README.md`, then `npm run opz -- build engines/<name>` and `npm run opz -- catalog engines/<name>`.
+3. `git pull` in zoon (CI runs zoon's latest tools), then `npm run opz -- community verify engines/<name>`. It rebuilds with the release's SDK. Resolve any failure and check the warnings. A different player host can change the `.wasm` bytes even with the right SDK.
 4. Commit in `community/`, push the branch to your fork and open a pull request to `sinedied/zoon-community` with the template's checklist, the summary of `npm run -s opz -- community verify engines/<name> --markdown` and screenshots of its engines page entry.
 
 Once CI has run, an automated review approves the pull request or requests changes. Fix what it asks and push: it reviews each new push again. A maintainer merges it.
 
-An update of a published engine: both versions raised, a `CHANGELOG.md` line, steps 2 to 4 again.
+The lab and normal builds use the latest SDK. A new SDK doesn't require a new release. Leave `sdk_version` alone until you want to publish an update. To check the old release locally, run `opz community verify` or add `--release-sdk` to `opz build`, `check`, `cycles` or `crashcheck`. Those builds stay in `build/verify/`.
+
+For an update, set `sdk_version` to the current number shown by `opz catalog engines/<name> --list` if the pin is old. Raise `engine_version` and `plug.version` for the new binary, add a `CHANGELOG.md` line, retest it on your OP-Z and repeat steps 2 to 4. `opz release` never advances an existing pin.
 
 ## Rules
 
@@ -81,7 +83,7 @@ An update of a published engine: both versions raised, a `CHANGELOG.md` line, st
 - **Played on your own OP-Z**, installed from zoon's app, every preset played.
 - **Its slot and plug id are forever** once an OP-Z loaded it: never change them, except with `opz community move` when another contribution took your slot first.
 - **Within the CPU budget, no crash check error**: no exception.
-- **Its binary is its source's**: `dist/` comes from `opz catalog` (`dist/<name>.wasm` with `dev/toolchain/wasi-sdk.sh`'s wasi-sdk), and CI rebuilds it and must get the same bytes.
+- **Its binary is its source's**: `dist/` comes from `opz catalog`. CI must reproduce `dist/<name>.engine` byte for byte with the recorded SDK. It also compares `dist/<name>.wasm` with the current player host and `dev/toolchain/wasi-sdk.sh`'s wasi-sdk (a warning).
 - **Its code reaches nothing but the SDK**: the SDK's headers and its own files, asm only inside `#if defined(__bfin__)`, no other kind of file in its folder.
 - **Original work**, or ported code under a GPL-compatible license, credited in its README. zoon's own code (the SDK, its helpers and templates, used or adapted) needs no credit. No teenage engineering material (firmware, engines, samples) and no port of closed-source software.
 - **GPL-3.0-or-later**, like zoon: by contributing an engine, you license it so.
