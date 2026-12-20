@@ -1,0 +1,17 @@
+# upright: notes across the range, gate and release, every voice freed, the level of one voice.
+# Scenario format: dev/sim/README.md. Steps are sixteenth notes; `expect` lines fail the test when they don't hold.
+tempo 120
+steps 16
+tail 1.5
+track lead
+#      P1  P2  A  D   S   R  fx1 fx2 flt res pan lvl por lfo: depth speed target shape  style
+preset 200 0 0 80 200 4 0 0 128 0 128 200 0 128 100 255 0 0
+note 0  C2 2 100
+note 4  C4 2 100
+note 8  C6 2 100
+note 12 A4 2 127
+expect sound   0 2
+expect silence 3.5 4         # release 4 is short: silence before the next note
+expect sound   12 14
+expect idle    20            # the envelope finished: the host freed every voice
+expect voice_peak_below -4
