@@ -1,7 +1,7 @@
 {
   "name": "brute",
   "kind": "synth",
-  "summary": "A mono bass after the SH-101 and the Moog: saws and a sub through a plucked ladder, smooth to gnarly, with drive.",
+  "summary": "Mono bass after the SH-101 and the Moog: saws and a sub through a plucked ladder, smooth to gnarly, with drive.",
   "memoryslot": 67,
   "cflags": [
     "-mspecld-anomaly",
