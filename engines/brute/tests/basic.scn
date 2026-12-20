@@ -1,0 +1,18 @@
+# brute: a bassline across the range on the bass track (mono), gate and release, every voice freed, one voice's peak.
+tempo 120
+steps 16
+tail 1.5
+track bass
+#      P1  P2  A  D   S   R  fx1 fx2 flt res pan lvl por lfo: depth speed target shape  style
+preset 96 64 0 90 200 20 0 0 128 0 128 200 0 128 100 255 0 0
+note 0  C0 2 100
+note 2  C1 2 100
+note 4  C2 2 100
+note 6  G2 2 127
+note 8  C3 2 100
+note 10 C4 2 100
+note 12 C5 2 60
+expect sound   0 2
+expect sound   12 14
+expect idle    20
+expect voice_peak_below -6

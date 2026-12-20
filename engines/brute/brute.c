@@ -1,0 +1,500 @@
+/*
+ * brute — a mono bass in the spirit of the SH-101 and the Moog: three band-limited saws and a square sub through a
+ * 4-pole ladder with its own pluck envelope, then drive. For the OP-Z's bass track (mono there), also the lead, arp
+ * and chord tracks.
+ *
+ *   P1  character   one sweep through nine rows, linear between (every row at the loudness of the others):
+ *                   0     smooth:  saw + sub, the ladder 0.8 octave above the note: round, nearly a sine and its sub
+ *                   64    101:     saw + sub, the ladder plucked open 2.5 octaves (150 ms), resonance 0.25
+ *                   96    101 edge: the pluck 3.5 octaves in 120 ms, resonance 0.4
+ *                   128   thick:   two more saws +-6 cents fade in, the sub down
+ *                   160   Moog:    three saws +-10 cents, the ladder more open, a slower pluck (260 ms)
+ *                   192   edge:    +-14 cents, the pluck 4 octaves in 150 ms, resonance 0.45
+ *                   224.. gnarly:  +-20 .. 28 cents, the sub back up, the pluck 5 .. 5.5 octaves in 110 .. 90 ms,
+ *                                  resonance 0.65 .. 0.78: squelch
+ *   P2  drive       0 .. 128: the ladder's input 1 .. 1.7 x into its own soft clip (warm, thicker); 128 .. 255: up to
+ *                   8 x into it, its output through a second soft clip (z - z |z| / 2) driven 1 .. 8 x with an offset
+ *                   up to 0.15 (even harmonics): grit to fuzz. The level compensated per 32 bytes (a little louder at
+ *                   the top, as a drive pedal).
+ *   filter, resonance  the OS's track filter, after brute (a 12 dB/oct biquad with no envelope: the pluck is brute's)
+ *   ADSR            the host's, on the amplitude. The pluck restarts on each note-on, not on legato notes: slides keep
+ *                   the ladder where it was, as a 101's envelope with legato.
+ *
+ * The pluck: the ladder's cutoff is the note's pitch (full key tracking: every note the same tone) x 2^base, plus
+ * 2^(depth x p), p falling exponentially from 1 at the note-on by the row's time, its depth x velocity (0.55 .. 1: an
+ * accent). Each note starts from rest with its saws at fixed phases: the same punch every time.
+ *
+ * The voice: lucina's PolyBLEP oscillators (wraps found per block, the sub's edges on the main saw's wraps) and her
+ * ladder (four one-poles, the averaged fourth stage fed back through x - x |x| / 2, the resonance from its measured
+ * self-oscillation table, the output averaged: a zero at Nyquist). The drive's input gain rides in the oscillators'
+ * gains (/ 8), the ladder's input x 8 saturating. Two hardware loops do the audio, then the output stage (the host's
+ * envelope stepped per 4 samples, the gains ramped; upright's). Above 2 kHz the detuned saws and the sub fade out
+ * (gone at 3 kHz): their edges are what costs up there, and a bass is long done by then.
+ *
+ * Loudness: at level 128, every P1 row within 0.8 dB and every P2 row within 2 dB of TE's bass median (-29.9 LUFS,
+ * K-weighted); the presets within 0.2 dB of their track's median.
+ *
+ * CPU (`opz cycles`): 137 cycles per sample per voice across P1 and P2, 144 at the top notes, worst mean 148
+ * (a chord two octaves up at P1 and P2 255), worst block 155 (budget: target 150, sustained 167, one block 188).
+ *
+ * Built with -mspecld-anomaly and -mcsync-anomaly (plug.json cflags, dev/docs/engines.md rule 10).
+ *
+ * Status: in development; not yet on a device.
+ */
+#include "opz_dsp.h"
+#include "opz_engine.h"
+#include "opz_env.h"
+
+/* ---- constants ------------------------------------------------------------------------------------------------ */
+
+#define ROWS      9                     /* P1 rows, every 32 bytes */
+#define OCT_F0    1390357               /* log2(2^32 x 25 / 44100), Q16: log2(inc) - this = the note in octaves over 25 Hz */
+#define OCT_MAX   607308                /* 15.4 kHz */
+#define OCT_MIN   (-131072)
+#define W_LOG2E   86214u                /* 2 pi 25 / 44100 x log2 e, Q24 */
+#define TOP_FADE  194783000u            /* 2 kHz: the detuned saws and the sub start fading */
+#define TOP_GONE  292174000u            /* 3 kHz: gone, the main saw alone (a bass's top: two edges a period cost) */
+#define OUT_GAIN  24800                 /* the loudness, Q15 (set against TE's bass median) */
+
+/* P1's rows (computed by tables.py): the main saw's, the sub's and each detuned saw's gains (Q15 of full scale, every
+ * row's mix at the rms of a 0.2 saw), the detune (Q31 >> 16 of the increment), the ladder's base and pluck depth over the note (octaves, Q8), the pluck's decay per block (Q15) and
+ * the resonance (Q15). */
+static const int16_t k_a1[ROWS]   = { 2799, 3513, 3998, 3998, 3651, 3348, 3147, 2346, 1797 };
+static const int16_t k_sub[ROWS]  = { 3421, 3194, 2998, 2998, 2434, 1762, 1798, 2737, 2875 };
+static const int16_t k_det[ROWS]  = { 0, 0, 0, 0, 2434, 3348, 3417, 2737, 2731 };
+static const int16_t k_cent[ROWS] = { 0, 0, 0, 0, 114, 189, 265, 379, 530 };
+static const int16_t k_base[ROWS] = { 205, 333, 410, 512, 640, 768, 640, 461, 384 };
+static const int16_t k_env[ROWS]  = { 205, 333, 640, 896, 768, 640, 1024, 1280, 1408 };
+static const int16_t k_dec[ROWS]  = { 32610, 32578, 32452, 32374, 32553, 32586, 32452, 32339, 32244 };
+static const int16_t k_res[ROWS]  = { 0, 3277, 8192, 13107, 8192, 6553, 14745, 21299, 25558 };
+static const int16_t k_lvl[ROWS]  = { 17100, 17196, 18426, 20675, 23197, 26329, 32767, 26329, 26000 };
+/* P2's level compensation, every 32 bytes (Q15) */
+static const int16_t k_drv[ROWS]  = { 27570, 25144, 22932, 21156, 19074, 9895, 6538, 5827, 5438 };
+
+/* lucina's: the feedback that self-oscillates the ladder at 1.2 x its threshold, by the coefficient (Q15), k / 8 */
+static const int16_t k_kmax[9] = { 19661, 20076, 21205, 22602, 22766, 22345, 19605, 14819, 14819 };
+
+typedef struct State {
+    uint32_t ph[3];             /* the saws: the main, +detune, -detune */
+    int32_t sub;                /* 1 high, -1 low */
+    fract32 x0, y[4], g;        /* the ladder: its feedback, stages, coefficient at the last block's end */
+    fract32 pl;                 /* the pluck, Q31 */
+    fract32 amp, track_gain;
+    OpzGains gains;
+    int16_t acc;                /* the pluck's depth by velocity, Q15 */
+    uint8_t fresh, pluck;       /* a note started (reset the voice), a note-on (restart the pluck) */
+} State;
+
+_Static_assert(sizeof(State) <= OPZ_VOICE_STATE_BYTES, "the voice state must fit in OPZ_VOICE_STATE_BYTES");
+
+static const ModuleCallbackInterface *s_cb;
+
+uint32_t initModule(uint32_t version, const ModuleCallbackInterface *cb, uint32_t *memRequest)
+{
+    (void)version;
+    s_cb = cb;
+    *memRequest = 0;
+    return 1;
+}
+
+void init(void *state, uint32_t track, uint32_t arg2, void *mem, void *scratch)
+{
+    (void)arg2; (void)mem; (void)scratch;
+    State *s = state;
+    opz_clear(s, sizeof(State));
+    s->track_gain = opz_track_gain(track);
+    s->sub = 1;
+    s->fresh = 1;
+}
+
+/* Velocity x the track's gain and the pluck's accent, then the flags (stored last: a render in between plays the last
+ * note's states a block more). Legato notes skip this: no pluck. */
+void onNoteOn(int note, uint8_t velocity, void *state, const uint32_t *params)
+{
+    (void)note; (void)params;
+    State *s = state;
+    s->amp = opz_mul_q31(opz_velocity_q31(velocity), s->track_gain);
+    s->acc = (int16_t)(18022 + ((velocity * 14745) >> 7));                    /* 0.55 .. 1 */
+    s->gains.started = 0;
+    __asm__ volatile("" ::: "memory");
+    s->fresh = 1;
+}
+
+void onNoteOff(int note, void *state)
+{
+    (void)note; (void)state;
+}
+
+
+#if defined(__bfin__)
+static inline fract32 mul16(int32_t a, int32_t b) { return __builtin_bfin_mult_fr1x32((fract16)a, (fract16)b); }
+#else
+static inline fract32 mul16(int32_t a, int32_t b)
+{
+    int32_t p = (int32_t)(fract16)a * (fract16)b;
+    return p == 0x40000000 ? INT32_MAX : p * 2;
+}
+#endif
+
+static inline int32_t clampi(int32_t v, int32_t lo, int32_t hi) { return v < lo ? lo : v > hi ? hi : v; }
+
+/* Two 16-bit values in one word (lo in the low half), and 16 x 16 multiplies that read a word's high half and one
+ * half of a packed word directly: one instruction each on the Blackfin, the same bits as mul16 on the host. */
+static inline int32_t pack2(int32_t lo, int32_t hi)
+{
+    return (int32_t)(((uint32_t)hi << 16) | ((uint32_t)lo & 0xffff));
+}
+#if defined(__bfin__)
+static inline fract32 mul_hl(int32_t a, int32_t p)
+{
+    fract32 r;
+    __asm__("%0 = %1.H * %2.L;" : "=d"(r) : "d"(a), "d"(p));
+    return r;
+}
+static inline fract32 mul_hh(int32_t a, int32_t p)
+{
+    fract32 r;
+    __asm__("%0 = %1.H * %2.H;" : "=d"(r) : "d"(a), "d"(p));
+    return r;
+}
+static inline fract32 mul_ll(int32_t a, int32_t p)
+{
+    fract32 r;
+    __asm__("%0 = %1.L * %2.L;" : "=d"(r) : "d"(a), "d"(p));
+    return r;
+}
+static inline fract32 mul_lh(int32_t a, int32_t p)
+{
+    fract32 r;
+    __asm__("%0 = %1.L * %2.H;" : "=d"(r) : "d"(a), "d"(p));
+    return r;
+}
+/* the high halves of l and r in one word: l's in the low half */
+static inline int32_t pack_hh(int32_t l, int32_t r)
+{
+    int32_t w;
+    __asm__("%0 = PACK(%1.H, %2.H);" : "=d"(w) : "d"(r), "d"(l));
+    return w;
+}
+/* both halves added, each saturated at 16 bits */
+static inline int32_t add2(int32_t a, int32_t b)
+{
+    int32_t r;
+    __asm__("%0 = %1 +|+ %2 (S);" : "=d"(r) : "d"(a), "d"(b));
+    return r;
+}
+#else
+static inline fract32 mul_hl(int32_t a, int32_t p) { return mul16(a >> 16, (int16_t)p); }
+static inline fract32 mul_hh(int32_t a, int32_t p) { return mul16(a >> 16, p >> 16); }
+static inline fract32 mul_ll(int32_t a, int32_t p) { return mul16((int16_t)a, (int16_t)p); }
+static inline fract32 mul_lh(int32_t a, int32_t p) { return mul16((int16_t)a, p >> 16); }
+static inline int32_t pack_hh(int32_t l, int32_t r) { return pack2(l >> 16, r >> 16); }
+static inline int32_t add2(int32_t a, int32_t b)
+{
+    int32_t lo = clampi((int16_t)a + (int16_t)b, -32768, 32767), hi = clampi((a >> 16) + (b >> 16), -32768, 32767);
+    return pack2(lo, hi);
+}
+#endif
+
+/* x << n of a signed value, in unsigned arithmetic (defined for negatives). */
+static inline int32_t shl(int32_t x, int n) { return (int32_t)((uint32_t)x << n); }
+
+__attribute__((noinline)) static uint32_t exp2_q16(int32_t x) { return opz_exp2_q16(x); }
+__attribute__((noinline)) static uint32_t one_by(uint32_t n) { return opz_div_one_by(n); }
+__attribute__((noinline)) static uint32_t mul_shr16(uint32_t a, uint32_t b) { return opz_mul_u32_shr16(a, b); }
+
+/* ---- the oscillators ------------------------------------------------------------------------------------------ */
+
+typedef struct Dco {
+    uint32_t v[3], inc[3];      /* the saws' values (phase + 2^31) and increments */
+    int32_t a1, ad, sa;         /* the main's and each detuned one's gains, Q15; the sub's, Q31 */
+} Dco;
+
+/* The naive sum into buf: a1 saw0 + ad (saw1 + saw2) + the sub (+-sa), a square at half the pitch whose
+ * phase's top bit flips on saw0's wraps (lucina's). Returns the sub's phase at the block's end. */
+__attribute__((noinline)) static uint32_t dco_block(fract32 *buf, Dco *d, uint32_t psub)
+{
+    uint32_t v0 = d->v[0], v1 = d->v[1], v2 = d->v[2];
+    uint32_t i0 = d->inc[0], i1 = d->inc[1], i2 = d->inc[2], half = i0 >> 1;
+    int32_t a1 = d->a1, ad = d->ad, sa = d->sa;
+    for (int i = 0; i < OPZ_BLOCK_FRAMES; i++) {
+        int32_t m = (int32_t)psub >> 31;
+        fract32 x = opz_add_q31(mul16((int32_t)v0 >> 16, a1), mul16(((int32_t)v1 >> 17) + ((int32_t)v2 >> 17), ad));
+        buf[i] = opz_add_q31(x, (sa ^ m) - m);
+        v0 += i0;
+        v1 += i1;
+        v2 += i2;
+        psub += half;
+    }
+    return psub;
+}
+
+/*
+ * The PolyBLEP of one saw on the block's naive samples: every wrap of a phase that starts the block at p0 and moves
+ * by inc (2^16 <= inc < 2^31) takes h (Q15, half the drop) x x^2 off the sample before it and adds h x (1 - x)^2 to
+ * the one after, x the post sample's phase in increments. The gains alternate h0, h1 from the first wrap whose
+ * post sample is in the block (or is the block's first); buf[-1] and buf[64] must exist (guards). The first wrap
+ * from a quotient (an estimate a few steps
+ * finish), the next ones one exact period of P or P + 1 samples later (rem = 2^32 - P inc): one compare each.
+ */
+__attribute__((noinline)) static void blep_wraps(fract32 *buf, uint32_t p0, uint32_t inc, int32_t h0, int32_t h1)
+{
+    if (!(h0 | h1)) return;
+    /* the wraps whose post sample is 0..64: one before the block if p0 < inc, then p's wraps over 64 increments */
+    uint32_t end = p0 + (inc << 6);
+    int32_t n = (int32_t)((inc >> 26) + (end < p0)) + (p0 < inc);
+    if (n <= 0) return;
+    int sh = 15 - opz_norm32((int32_t)inc);              /* inc >> sh in [2^15, 2^16): sh >= 1 */
+    uint32_t r = one_by(inc >> sh);                      /* 2^31 / (inc >> sh), in (2^15, 2^16] */
+    uint32_t j, q;
+    if (p0 < inc) {
+        j = 0;
+        q = p0;
+    } else {
+        uint32_t d = 0u - p0;                            /* to the wrap: (0, 64 inc] here */
+        j = ((((d >> sh) >> 6) * r) >> 25);              /* d / inc, never above it */
+        uint32_t prod = j * inc;
+        for (int k = 0; k < 4 && prod < d; k++) prod += inc, j++;
+        if (prod < d) return;
+        q = prod - d;                                    /* the post sample's phase: [0, inc) */
+    }
+    /* P = floor(2^32 / inc) exactly: P inc in (2^32 - inc, 2^32] */
+    uint32_t P = r >> (sh - 1), rem = 0;
+    int ok = 0;
+    for (int k = 0; k < 6; k++) {
+        uint32_t lo = P * inc, hi = mul_shr16(P, inc) >> 16;
+        if (hi > 1 || (hi == 1 && lo)) { P--; continue; }
+        rem = 0u - lo;
+        if (rem >= inc) { P++; continue; }
+        ok = 1;
+        break;
+    }
+    if (!ok || P < 2 || n > 33) return;
+    /* n passes, one wrap each, no branch: buf[-1] and buf[64] are guards (the sample before a wrap that the last block
+     * ended on, the one after a wrap the next block starts with: both corrected there). x = q / inc in Q15 from a
+     * 16 x 16 product: (q >> (sh + 1)) and (r >> 1) are both under 2^15. */
+    int32_t h = h0, hx = h0 ^ h1, rr = (int32_t)((r > 65535 ? 65535 : r) >> 1);
+    for (int k = 0; k < n; k++) {
+        int32_t x = mul16((int32_t)(q >> (sh + 1)), rr) >> 15;
+        x = x > 32767 ? 32767 : x;
+        int32_t u = 32767 - x;
+        buf[(int32_t)j - 1] = opz_sub_q31(buf[(int32_t)j - 1], mul16(mul16(x, x) >> 16, h));
+        buf[j] = opz_add_q31(buf[j], mul16(mul16(u, u) >> 16, h));
+        uint32_t c = q < rem;                            /* the period's remainder not reached: one sample more */
+        q = q - rem + (inc & (0u - c));
+        j += P + c;
+        h ^= hx;
+    }
+}
+
+/* ---- the ladder, the drive ------------------------------------------------------------------------------------ */
+
+typedef struct Lad {
+    fract32 g, dg;              /* the coefficient (Q31) at the block's start and its step per sample */
+    int32_t kq;                 /* feedback / 8, Q15 */
+    int32_t post;               /* the clipper's drive, Q12 (8 x at most) */
+    int32_t bias;               /* the clipper's offset, Q15 */
+} Lad;
+
+/*
+ * In place: lucina's 4-pole ladder (input less the averaged fed-back fourth stage, through x - x |x| / 2; four
+ * one-poles), its input (driven: the DCO's gains carry the drive / 8) x 8 first; its output (averaged: a zero at Nyquist) through the clipper
+ * y = z - z |z| / 2, z = clamp(post x + bias) (Q15, flat at +-1/2), y as a Q15 word for the output stage.
+ */
+__attribute__((noinline)) static void ladder_block(fract32 *buf, State *s, const Lad *f)
+{
+    fract32 y1 = s->y[0], y2 = s->y[1], y3 = s->y[2], y4 = s->y[3], fbs = s->x0, g = f->g, dg = f->dg;
+    int32_t kq = f->kq, post = f->post, bias = f->bias;
+    for (int i = 0; i < OPZ_BLOCK_FRAMES; i++) {
+        fract32 x = opz_shl_q31(buf[i], 3);                     /* the drive, its gain already in the DCO's */
+        x = opz_sub_q31(x, opz_shl_q31(mul16(fbs >> 17, kq), 3));
+        int32_t v = clampi(x >> 16, -32767, 32767);
+        x = shl(v, 16) - (mul16(v, opz_abs_q31(v)) >> 1);
+        int32_t g16 = g >> 16;
+        fract32 last = y4;
+        y1 = opz_add_q31(y1, mul16(opz_sub_q31(x, y1) >> 16, g16));
+        y2 = opz_add_q31(y2, mul16(opz_sub_q31(y1, y2) >> 16, g16));
+        y3 = opz_add_q31(y3, mul16(opz_sub_q31(y2, y3) >> 16, g16));
+        y4 = opz_add_q31(y4, mul16(opz_sub_q31(y3, y4) >> 16, g16));
+        fbs = y4 + last;
+        g += dg;
+        int32_t z = clampi((mul16(fbs >> 17, post) >> 12) + bias, -32767, 32767);
+        buf[i] = z - (mul16(z, opz_abs_q31(z)) >> 17);          /* z - z |z| / 2, Q15 in the word's low half */
+    }
+    s->x0 = fbs;
+    s->y[0] = y1;
+    s->y[1] = y2;
+    s->y[2] = y3;
+    s->y[3] = y4;
+}
+
+/* The host's envelope stepped per 4 samples (r = c^4 level, level = r + (1 - r^3) s (1 + c + c^2 + c^3)), its level
+ * at each group's start and end; the left and right gains x the envelope x 2 packed in one word (Q15 halves), ramped
+ * across each group; per sample each half of buf x its gain ADDed into out, x 4. Returns the envelope's last level. */
+__attribute__((noinline)) static fract32 out_block(fract32 *out, const int32_t *buf, State *s, ADSR *env, fract32 dl,
+                                                   fract32 dr)
+{
+    fract32 level = OPZ_ADSR_LEVEL(env), coef = OPZ_ADSR_COEF(env), step = OPZ_ADSR_STEP(env);
+    fract32 c2 = opz_mul_q31(coef, coef), c4 = opz_mul_q31(c2, c2);
+    fract32 s4 = opz_mul_q31(opz_mul_q31(step, (OPZ_ONE >> 1) + (coef >> 1)), (OPZ_ONE >> 1) + (c2 >> 1));
+    s4 = opz_shl_q31(s4, 2);
+    fract32 gl = s->gains.l, gr = s->gains.r;
+    int32_t g = pack2(opz_shl_q31(mul16(gl >> 16, level >> 16), 1) >> 16,
+                      opz_shl_q31(mul16(gr >> 16, level >> 16), 1) >> 16);
+    for (int grp = 0; grp < OPZ_BLOCK_FRAMES / 4; grp++) {
+        fract32 r = opz_mul_q31(c4, level);
+        int32_t r16 = r >> 16;
+        level = opz_add_q31(r, opz_mul_q31(OPZ_ONE - mul16(mul16(r16, r16) >> 16, r16), s4));
+        gl = opz_add_q31(gl, dl << 2);
+        gr = opz_add_q31(gr, dr << 2);
+        int32_t e1 = level >> 16;
+        int32_t l1 = opz_shl_q31(mul16(gl >> 16, e1), 1) >> 16, r1 = opz_shl_q31(mul16(gr >> 16, e1), 1) >> 16;
+        int32_t st = pack2((l1 - (int16_t)g) >> 2, (r1 - (g >> 16)) >> 2);
+        const int32_t *b = buf + 4 * grp;
+        fract32 *o = out + 8 * grp;
+        for (int k = 0; k < 4; k++) {
+            o[2 * k] = opz_add_q31(o[2 * k], opz_shl_q31(mul_ll(b[k], g), 2));
+            o[2 * k + 1] = opz_add_q31(o[2 * k + 1], opz_shl_q31(mul_lh(b[k], g), 2));
+            g = add2(g, st);
+        }
+        g = pack2(l1, r1);
+    }
+    s->gains.l = gl;
+    s->gains.r = gr;
+    return level;
+}
+
+
+/* ---- per block ------------------------------------------------------------------------------------------------ */
+
+/* log2(inc) in Q16, within 0.005 octave: the octave from the leading zeros, the fraction x (1.3466 - 0.3466 x). */
+__attribute__((noinline)) static int32_t log2_q16(uint32_t inc)
+{
+    int n = opz_norm32((int32_t)inc);                       /* inc << n in [2^30, 2^31) */
+    int32_t x = (int32_t)(((inc << n) - 0x40000000u) >> 14); /* 0..65535 */
+    int32_t l = x + ((((int32_t)(((uint32_t)x * (uint32_t)(65536 - x)) >> 16)) * 22715) >> 16);
+    return ((30 - n) << 16) + l;
+}
+
+/* The ladder's coefficient for a cutoff of 25 Hz x 2^(oct / 65536): 1 - 2^-(w log2 e), Q31. */
+__attribute__((noinline)) static fract32 lp_coef(int32_t oct)
+{
+    uint32_t e = exp2_q16(clampi(oct, OCT_MIN, OCT_MAX));
+    uint32_t t = mul_shr16(e, W_LOG2E) >> 8;
+    return (fract32)((65536u - exp2_q16(-(int32_t)t)) << 15);
+}
+
+/* Linear between a table's 9 rows, u the knob 0..65535. */
+__attribute__((noinline)) static int32_t row_lerp(const int16_t *t, uint32_t u)
+{
+    uint32_t pos = u * 8u, i = pos >> 16, f = pos & 0xffff;
+    if (i >= ROWS - 1) return t[ROWS - 1];
+    return t[i] + (int32_t)(((t[i + 1] - t[i]) * (int32_t)f) >> 16);
+}
+
+void render(fract32 *out, uint32_t pitch, int32_t pitchSlope, void *state, const uint32_t *params, ADSR *env)
+{
+    State *s = state;
+    if (OPZ_ADSR_STAGE(env) == OPZ_STAGE_IDLE) return;
+    s_cb->updateParametersADSR(env, params[OPZ_P_ATTACK], params[OPZ_P_DECAY], params[OPZ_P_SUSTAIN],
+                               params[OPZ_P_RELEASE]);
+
+    uint32_t u1 = (uint32_t)opz_param_u16(params[OPZ_P_P1]), u2 = (uint32_t)opz_param_u16(params[OPZ_P_P2]);
+
+    /* a note-on: the voice from rest, its saws at fixed phases (every note's attack the same), the pluck at its top */
+    int fresh = s->fresh;
+    if (fresh) {
+        s->fresh = 0;
+        s->x0 = 0;
+        s->y[0] = s->y[1] = s->y[2] = s->y[3] = 0;
+        s->ph[0] = 0;
+        s->ph[1] = 0x55555556u;
+        s->ph[2] = 0xaaaaaaaau;
+        s->sub = 1;
+        s->pl = OPZ_ONE;
+    }
+
+    /* pitch at the block's middle, as lucina */
+    uint32_t inc = pitch + ((uint32_t)pitchSlope << 5);
+    if (pitchSlope < 0 ? inc > pitch : inc < pitch) inc = pitch;
+    int silent = inc >= 0x7fff0000u;
+    if (inc < 0x20000u) inc = 0x20000u;
+    if (silent) inc = 0x7fff0000u;
+    inc &= ~1u;
+
+    /* ---- P1 ------------------------------------------------------------------------------------------------- */
+    int32_t lv = row_lerp(k_lvl, u1);                                              /* the rows' loudness, Q15 */
+    int32_t a1 = (row_lerp(k_a1, u1) * lv) >> 15, as = (row_lerp(k_sub, u1) * lv) >> 15;
+    int32_t ad = (row_lerp(k_det, u1) * lv) >> 15;
+    int32_t cent = row_lerp(k_cent, u1);
+    if (inc > TOP_FADE) {           /* the top of the keyboard: the main saw alone */
+        int32_t keep = inc >= TOP_GONE ? 0 : (int32_t)((((TOP_GONE - inc) >> 14) * 361281u) >> 16);
+        as = (as * keep) >> 15;
+        ad = (ad * keep) >> 15;
+    }
+
+    /* ---- the ladder: cutoff, resonance, drive --------------------------------------------------------------- */
+    Lad f;
+    int32_t oct = log2_q16(inc) - OCT_F0 + (row_lerp(k_base, u1) << 8);
+    oct += opz_mul_q31(row_lerp(k_env, u1) << 8, opz_mul_q31(s->pl, s->acc << 16));
+    s->pl = opz_mul_q31(s->pl, row_lerp(k_dec, u1) << 16);
+    fract32 g = lp_coef(oct);
+    f.g = fresh ? g : s->g;
+    f.dg = (g - f.g) >> 6;
+    s->g = f.g + f.dg * OPZ_BLOCK_FRAMES;
+    int32_t res = row_lerp(k_res, u1);
+    int32_t g16 = g >> 16, gi = g16 >> 12, gf = g16 & 4095;
+    int32_t kmax = k_kmax[gi] + (((k_kmax[gi + 1] - k_kmax[gi]) * gf) >> 12);
+    f.kq = (res * kmax) >> 15;
+    int32_t comp = clampi(32768 + 2 * f.kq, 32768, 65536);                          /* 1 + k / 4, Q15 */
+    /* drive: the input 2^(1.5 u2) up to byte 128, 2^(3 u2) .. 8 x past it; the clipper 2^(3 t), t = 2 u2 - 1 */
+    int32_t t2 = clampi((int32_t)u2 * 2 - 65536, 0, 65535);
+    uint32_t pre = exp2_q16((int32_t)((u2 * 3) >> 1) + (t2 * 3 >> 1));            /* Q16: 1 .. 8 */
+    int32_t m = (int32_t)(((pre >> 3) * (uint32_t)comp) >> 16);                    /* pre comp / 8, Q15: up to 2 */
+    f.post = clampi((int32_t)(exp2_q16(t2 * 3) >> 4), 4096, 32767);                /* Q12 */
+    f.bias = (t2 * 4915) >> 16;
+
+    /* ---- the oscillators ------------------------------------------------------------------------------------ */
+    Dco d;
+    uint32_t dt = (uint32_t)opz_mul_q31((int32_t)inc, cent << 16);
+    d.inc[0] = inc;
+    d.inc[1] = inc + dt;
+    d.inc[2] = inc - dt;
+    for (int k = 0; k < 3; k++) d.v[k] = s->ph[k] ^ 0x80000000u;
+    a1 = (a1 * m) >> 15;                                    /* the drive / 8 in the gains: under 8000 */
+    ad = (ad * m) >> 15;
+    as = (as * m) >> 15;
+    d.a1 = a1;
+    d.ad = ad;
+    d.sa = shl(as, 16);
+    fract32 guarded[OPZ_BLOCK_FRAMES + 2], *buf = guarded + 1;
+    int32_t sneg = s->sub < 0;
+    uint32_t p0 = s->ph[0];
+    if (silent || d.inc[1] >= 0x7fff0000u) {
+        for (int i = 0; i < OPZ_BLOCK_FRAMES; i++) buf[i] = 0;
+    } else {
+        uint32_t psub = ((p0 - (p0 & 1)) >> 1) + ((uint32_t)sneg << 31);
+        psub = dco_block(buf, &d, psub);
+        s->sub = (int32_t)psub < 0 ? -1 : 1;
+        int32_t sb = (p0 < inc) ? -1 : 1;
+        if (sneg) sb = -sb;
+#ifndef BRUTE_NO_BLEP
+        blep_wraps(buf, p0, inc, a1 + sb * as, a1 - sb * as);
+        blep_wraps(buf, s->ph[1], d.inc[1], ad >> 1, ad >> 1);
+        blep_wraps(buf, s->ph[2], d.inc[2], ad >> 1, ad >> 1);
+#endif
+    }
+    for (int k = 0; k < 3; k++) s->ph[k] += d.inc[k] << 6;
+
+#ifndef BRUTE_NO_LADDER
+    ladder_block(buf, s, &f);
+#endif
+
+    /* ---- gains: level x velocity x track x key x the drive's compensation ------------------------------------------- */
+    fract32 lvl = mul16(row_lerp(k_drv, u2), OUT_GAIN);
+    fract32 dl, dr;
+    opz_voice_gains(&s->gains, params, opz_mul_q31(s->amp, lvl), opz_key_gain(inc), &dl, &dr);
+    OPZ_ADSR_LEVEL(env) = out_block(out, buf, s, env, dl, dr);
+}
+
+OPZ_EXPORTS_INSTRUMENT();

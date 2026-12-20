@@ -1,0 +1,24 @@
+{
+  "name": "brute",
+  "kind": "synth",
+  "summary": "A mono bass after the SH-101 and the Moog: saws and a sub through a plucked ladder, smooth to gnarly, with drive.",
+  "memoryslot": 67,
+  "cflags": [
+    "-mspecld-anomaly",
+    "-mcsync-anomaly"
+  ],
+  "engine_version": 1,
+  "plug": {
+    "id": 62503,
+    "version": 1,
+    "name": "brute",
+    "trackmask": 240,
+    "flags": 0,
+    "parameter_names": [
+      "character",
+      "drive"
+    ]
+  },
+  "presets": "presets.json",
+  "author": "neon-xx"
+}

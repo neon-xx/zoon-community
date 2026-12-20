@@ -1,0 +1,90 @@
+# brute: P1 through its nine rows (smooth, 101, thick, gnarly) on one bassline, drive off then on.
+tempo 110
+steps 72
+tail 1.0
+track bass
+preset 0 0 0 100 255 30 0 0 128 0 128 128 0 128 100 255 0 0
+param p1 0 0
+note 0 36 1 110
+note 1 36 1 85
+note 2 48 1 85
+note 3 36 1 85
+note 4 43 1 110
+note 5 36 1 85
+note 6 46 1 85
+note 7 48 1 85
+param p1 32 8
+note 8 36 1 110
+note 9 36 1 85
+note 10 48 1 85
+note 11 36 1 85
+note 12 43 1 110
+note 13 36 1 85
+note 14 46 1 85
+note 15 48 1 85
+param p1 64 16
+note 16 36 1 110
+note 17 36 1 85
+note 18 48 1 85
+note 19 36 1 85
+note 20 43 1 110
+note 21 36 1 85
+note 22 46 1 85
+note 23 48 1 85
+param p1 96 24
+note 24 36 1 110
+note 25 36 1 85
+note 26 48 1 85
+note 27 36 1 85
+note 28 43 1 110
+note 29 36 1 85
+note 30 46 1 85
+note 31 48 1 85
+param p1 128 32
+note 32 36 1 110
+note 33 36 1 85
+note 34 48 1 85
+note 35 36 1 85
+note 36 43 1 110
+note 37 36 1 85
+note 38 46 1 85
+note 39 48 1 85
+param p1 160 40
+note 40 36 1 110
+note 41 36 1 85
+note 42 48 1 85
+note 43 36 1 85
+note 44 43 1 110
+note 45 36 1 85
+note 46 46 1 85
+note 47 48 1 85
+param p1 192 48
+note 48 36 1 110
+note 49 36 1 85
+note 50 48 1 85
+note 51 36 1 85
+note 52 43 1 110
+note 53 36 1 85
+note 54 46 1 85
+note 55 48 1 85
+param p1 224 56
+note 56 36 1 110
+note 57 36 1 85
+note 58 48 1 85
+note 59 36 1 85
+note 60 43 1 110
+note 61 36 1 85
+note 62 46 1 85
+note 63 48 1 85
+param p1 255 64
+note 64 36 1 110
+note 65 36 1 85
+note 66 48 1 85
+note 67 36 1 85
+note 68 43 1 110
+note 69 36 1 85
+note 70 46 1 85
+note 71 48 1 85
+param p2 200 36
+expect sound 0 70
+expect idle 80
