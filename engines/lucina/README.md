@@ -1,6 +1,8 @@
+<img src="icon.svg" width="80" alt="">
+
 # lucina
 
-![status: in development](https://img.shields.io/badge/status-in%20development-lightgrey)
+![status: released](https://img.shields.io/badge/status-released-brightgreen)
 
 An 80s DCO polysynth for the bass, lead, arp and chord tracks: a saw, a PWM pulse and a sub through a resonant 4-pole filter the envelope opens, with a bucket-brigade chorus on the pan knob.
 

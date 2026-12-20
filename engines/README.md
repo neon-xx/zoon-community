@@ -13,7 +13,7 @@ CPU: `opz cycles`, in cycles per sample (per voice for synths and drums). The br
 | Engine | Kind | Status | CPU |
 |---|---|---|---|
 | `alias` | synth | released | 92–118 per voice by wave (pulses 92, 4-bit sine 94, triangle and saw 108, metal 100, noise 107–118), worst block 119 (noise) |
-| `lucina` | synth | in development | 119–121 per voice, 133 at the top notes, worst block 143; with the high-pass on (filter past 128) worst mean 145, worst block 155 |
+| `lucina` | synth | released | 119–121 per voice, 133 at the top notes, worst block 143; with the high-pass on (filter past 128) worst mean 145, worst block 155 |
 
 ## Folder layout
 
