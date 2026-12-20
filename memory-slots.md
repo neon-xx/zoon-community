@@ -16,3 +16,4 @@ Status: `scaffolded` (in development or experimental), `released`, `retired` (re
 | Slot | Class | Engine | Plug id | Kind | Status |
 |---|---|---|---|---|---|
 | 63 | 5 KB | `alias` | 62500 | synth | released |
+| 65 | 5 KB | `felt` | 62502 | synth | scaffolded |
