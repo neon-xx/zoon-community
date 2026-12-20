@@ -50,12 +50,14 @@
  * Loudness: at level 128 each track's presets sit within 0.6 dB of TE's synths' median (K-weighted, dev/docs/host.md);
  * one voice never passes -7.6 dBFS (level 255, velocity 127, any knobs: a host fuzz of 4 million blocks).
  *
- * CPU (`opz cycles`, measured on version 1's code): 126..128 cycles per sample per voice across P1 and P2, 135 two
- * octaves up, 141 at the top of the keyboard and with 19 voices high up, worst block 153; with the high-pass on (the
- * filter knob past 128, forced with --define LUCINA_FORCE_HP) about 12 more: 138 at P1 and P2's corners, worst mean
- * 153, worst block 164 (budget: target 150, sustained 167, one block 188). The soak's costliest render: 168 (a decay
- * towards sustain under the high-pass, high up). The PolyBLEP costs a few cycles per wrap, so the pulse and the sub
- * fade out over the saw from 5.5 to 7.8 kHz (only three harmonics are left there), and the DCO is silent past Nyquist.
+ * CPU (`opz cycles`, measured on version 2's code): 119..121 cycles per sample per voice across P1 and P2, 128 two
+ * octaves up, 133 at the top of the keyboard and with 19 voices high up, worst block 143; with the high-pass on (the
+ * filter knob past 128, forced with --define LUCINA_FORCE_HP) about 12 more: 133 at P1 and P2's corners, worst mean
+ * 145, worst block 155 (budget: target 150, sustained 167, one block 188). The soak's costliest render: 158 (high up,
+ * under the high-pass). Version 2 multiplies registers' high halves in place (mulhl, mulhh: one instruction, as
+ * gater) and walks the PolyBLEP with a pointer: the same bits as version 1, 8 to 10 cycles less. The PolyBLEP costs a
+ * few cycles per wrap, so the pulse and the sub fade out over the saw from 5.5 to 7.8 kHz (only three harmonics are
+ * left there), and the DCO is silent past Nyquist.
  *
  * Built with -mspecld-anomaly and -mcsync-anomaly (plug.json cflags, dev/docs/engines.md rule 10).
  */
@@ -129,7 +131,7 @@ typedef struct State {
     uint32_t ch_phase;          /* the chorus sweep */
     int32_t sub;                /* the sub's state: 1 high, -1 low */
     fract32 hp;                 /* the high-pass's low-pass memory */
-    fract32 x0;                 /* the low-pass's feedback: its fourth stage plus that one sample back */
+    fract32 x0;                 /* the low-pass's feedback and output: its fourth stage, one back, averaged */
     fract32 y[4];               /* the low-pass's four stages */
     fract32 g;                  /* the low-pass coefficient where the last block ended, Q31 */
     fract32 wet;                /* the chorus output at the last group's end, Q31 */
@@ -194,6 +196,28 @@ static inline fract32 mul16(int32_t a, int32_t b)
     int32_t p = (int32_t)(fract16)a * (fract16)b;
     return p == 0x40000000 ? INT32_MAX : p * 2;
 }
+#endif
+
+/*
+ * mul16(a >> 16, b) and mul16(a >> 16, b >> 16) without the shifts: the Blackfin multiplies a register's high half
+ * directly (one instruction, as gater). The same bits on the host.
+ */
+#if defined(__bfin__)
+static inline fract32 mulhl(int32_t a, int32_t b)
+{
+    fract32 r;
+    __asm__("%0 = %1.H * %2.L;" : "=d"(r) : "d"(a), "d"(b));
+    return r;
+}
+static inline fract32 mulhh(int32_t a, int32_t b)
+{
+    fract32 r;
+    __asm__("%0 = %1.H * %2.H;" : "=d"(r) : "d"(a), "d"(b));
+    return r;
+}
+#else
+static inline fract32 mulhl(int32_t a, int32_t b) { return mul16(a >> 16, b); }
+static inline fract32 mulhh(int32_t a, int32_t b) { return mul16(a >> 16, b >> 16); }
 #endif
 
 static inline int32_t clampi(int32_t v, int32_t lo, int32_t hi) { return v < lo ? lo : v > hi ? hi : v; }
@@ -270,16 +294,17 @@ __attribute__((noinline)) static void blep_wraps(fract32 *buf, uint32_t p0, uint
     /* n passes, one wrap each, no branch: buf[-1] and buf[64] are guards (the sample before a wrap that the last block
      * ended on, the one after a wrap the next block starts with: both corrected there). x = q / inc in Q15 from a
      * 16 x 16 product: (q >> (sh + 1)) and (r >> 1) are both under 2^15. */
-    int32_t h = h0, hx = h0 ^ h1, rr = (int32_t)((r > 65535 ? 65535 : r) >> 1);
+    int32_t h = h0, hx = h0 ^ h1, rr = (int32_t)((r > 65535 ? 65535 : r) >> 1), sq = sh + 1;
+    fract32 *p = buf + (int32_t)j;                      /* the post sample: a pointer walked, no index to scale */
     for (int k = 0; k < n; k++) {
-        int32_t x = mul16((int32_t)(q >> (sh + 1)), rr) >> 15;
+        int32_t x = mul16((int32_t)(q >> sq), rr) >> 15;
         x = x > 32767 ? 32767 : x;
         int32_t u = 32767 - x;
-        buf[(int32_t)j - 1] = opz_sub_q31(buf[(int32_t)j - 1], mul16(mul16(x, x) >> 16, h));
-        buf[j] = opz_add_q31(buf[j], mul16(mul16(u, u) >> 16, h));
+        p[-1] = opz_sub_q31(p[-1], mulhl(mul16(x, x), h));
+        p[0] = opz_add_q31(p[0], mulhl(mul16(u, u), h));
         uint32_t c = q < rem;                            /* the period's remainder not reached: one sample more */
         q = q - rem + (inc & (0u - c));
-        j += P + c;
+        p += P + c;
         h ^= hx;
     }
 }
@@ -300,29 +325,30 @@ typedef struct Filt {
  */
 __attribute__((always_inline)) static inline void filter_loop(fract32 *buf, State *s, const Filt *f, int hp_on)
 {
-    fract32 hp = s->hp, y1 = s->y[0], y2 = s->y[1], y3 = s->y[2], y4 = s->y[3], fbs = s->x0, g = f->g, dg = f->dg;
-    int32_t gh = f->gh, kq = f->kq;
+    /* `o` is the output, the fourth stage's last two averaged: also the feedback, its high half (y4 + last) >> 17 */
+    fract32 hp = s->hp, y1 = s->y[0], y2 = s->y[1], y3 = s->y[2], y4 = s->y[3], o = s->x0, g = f->g, dg = f->dg;
+    int32_t k = shl(f->kq, 16) | f->gh;              /* one register: the feedback's kq high, the high-pass's gh low */
     for (int i = 0; i < OPZ_BLOCK_FRAMES; i++) {
         fract32 x = buf[i];
         if (hp_on) {
-            hp = opz_add_q31(hp, mul16(opz_sub_q31(x, hp) >> 16, gh));
-            x = opz_sub_q31(x, hp);
+            fract32 d = opz_sub_q31(x, hp), m = mulhl(d, k);
+            hp = opz_add_q31(hp, m);
+            x = opz_sub_q31(d, m);                     /* x - hp, x not kept: both well inside full scale */
         }
-        x = opz_sub_q31(x, opz_shl_q31(mul16(fbs >> 17, kq), 3));          /* the fourth stage's last two, halved */
+        x = opz_sub_q31(x, opz_shl_q31(mulhh(o, k), 3));                   /* the fourth stage's last two, halved */
         int32_t v = clampi(x >> 16, -32767, 32767);                        /* Q15: |v| never -1 (v |v| fits) */
         x = shl(v, 16) - (mul16(v, opz_abs_q31(v)) >> 1);                  /* under half of full scale */
-        int32_t g16 = g >> 16;
         fract32 last = y4;
-        y1 = opz_add_q31(y1, mul16(opz_sub_q31(x, y1) >> 16, g16));
-        y2 = opz_add_q31(y2, mul16(opz_sub_q31(y1, y2) >> 16, g16));
-        y3 = opz_add_q31(y3, mul16(opz_sub_q31(y2, y3) >> 16, g16));
-        y4 = opz_add_q31(y4, mul16(opz_sub_q31(y3, y4) >> 16, g16));
-        fbs = y4 + last;                                                   /* |y| < 1/2: the sum fits */
+        y1 = opz_add_q31(y1, mulhh(opz_sub_q31(x, y1), g));
+        y2 = opz_add_q31(y2, mulhh(opz_sub_q31(y1, y2), g));
+        y3 = opz_add_q31(y3, mulhh(opz_sub_q31(y2, y3), g));
+        y4 = opz_add_q31(y4, mulhh(opz_sub_q31(y3, y4), g));
+        o = (y4 + last) >> 1;                                              /* |y| < 1/2: the sum fits */
         g += dg;
-        buf[i] = fbs >> 1;                     /* the output averaged too: a zero at Nyquist, for the DCO's aliases */
+        buf[i] = o;                            /* the output averaged too: a zero at Nyquist, for the DCO's aliases */
     }
     if (hp_on) s->hp = hp;
-    s->x0 = fbs;
+    s->x0 = o;
     s->y[0] = y1;
     s->y[1] = y2;
     s->y[2] = y3;
@@ -415,9 +441,9 @@ __attribute__((noinline)) static void out_block(fract32 *out, const fract32 *buf
         /* the gains x the envelope, from this group's level to the next one's, linear across the 4 samples: the
          * envelope never steps at a quarter of the sample rate */
         int32_t lv = e[grp], ln = e[grp + 1];
-        int32_t gde = opz_shl_q31(mul16(gd >> 16, lv), 2) >> 16, gwe = opz_shl_q31(mul16(gw >> 16, lv), 2) >> 16;
-        int32_t sde = ((opz_shl_q31(mul16(gd >> 16, ln), 2) >> 16) - gde) >> 2;
-        int32_t swe = ((opz_shl_q31(mul16(gw >> 16, ln), 2) >> 16) - gwe) >> 2;
+        int32_t gde = opz_shl_q31(mulhl(gd, lv), 2) >> 16, gwe = opz_shl_q31(mulhl(gw, lv), 2) >> 16;
+        int32_t sde = ((opz_shl_q31(mulhl(gd, ln), 2) >> 16) - gde) >> 2;
+        int32_t swe = ((opz_shl_q31(mulhl(gw, ln), 2) >> 16) - gwe) >> 2;
         fract32 *o2 = out + 8 * grp;
         /* the dry averaged with the sample before (a second zero at Nyquist, for the DCO's aliases) */
         int32_t c0 = b[0] >> 16, c1 = b[1] >> 16, c2 = b[2] >> 16, c3 = b[3] >> 16;
@@ -425,19 +451,19 @@ __attribute__((noinline)) static void out_block(fract32 *out, const fract32 *buf
         bl = c3;
         fract32 w0 = wet + step_w, w1 = w0 + step_w, w2 = w1 + step_w;
         fract32 dr, wt;
-        dr = mul16(b0, gde), wt = mul16(w0 >> 16, gwe);
+        dr = mul16(b0, gde), wt = mulhl(w0, gwe);
         o2[0] = opz_add_q31(o2[0], opz_shl_q31(opz_add_q31(dr, wt), OUT_SHIFT - 2));
         o2[1] = opz_add_q31(o2[1], opz_shl_q31(opz_sub_q31(dr, wt), OUT_SHIFT - 2));
         gde += sde, gwe += swe;
-        dr = mul16(b1, gde), wt = mul16(w1 >> 16, gwe);
+        dr = mul16(b1, gde), wt = mulhl(w1, gwe);
         o2[2] = opz_add_q31(o2[2], opz_shl_q31(opz_add_q31(dr, wt), OUT_SHIFT - 2));
         o2[3] = opz_add_q31(o2[3], opz_shl_q31(opz_sub_q31(dr, wt), OUT_SHIFT - 2));
         gde += sde, gwe += swe;
-        dr = mul16(b2, gde), wt = mul16(w2 >> 16, gwe);
+        dr = mul16(b2, gde), wt = mulhl(w2, gwe);
         o2[4] = opz_add_q31(o2[4], opz_shl_q31(opz_add_q31(dr, wt), OUT_SHIFT - 2));
         o2[5] = opz_add_q31(o2[5], opz_shl_q31(opz_sub_q31(dr, wt), OUT_SHIFT - 2));
         gde += sde, gwe += swe;
-        dr = mul16(b3, gde), wt = mul16(now >> 16, gwe);
+        dr = mul16(b3, gde), wt = mulhl(now, gwe);
         o2[6] = opz_add_q31(o2[6], opz_shl_q31(opz_add_q31(dr, wt), OUT_SHIFT - 2));
         o2[7] = opz_add_q31(o2[7], opz_shl_q31(opz_sub_q31(dr, wt), OUT_SHIFT - 2));
         ring[w] = (int16_t)((b0 + b1 + b2 + b3) >> 2);
