@@ -1,7 +1,7 @@
 {
   "name": "felt",
   "kind": "synth",
-  "summary": "A felt piano: detuned string pairs, a soft hammer and a long two-stage decay, computed in 5 KB.",
+  "summary": "Felt piano: detuned string pairs, a soft hammer and a long two-stage decay, computed in 5 KB.",
   "memoryslot": 65,
   "engine_version": 1,
   "plug": {
