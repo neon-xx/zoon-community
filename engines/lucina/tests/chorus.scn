@@ -1,0 +1,29 @@
+# lucina: pan is the chorus: dry (0), chorus I (128), II (192), I+II (255) on a chord, then swept.
+tempo 120
+steps 48
+tail 3.0
+track chord
+preset 110 30 40 120 200 80 0 0 75 20 0 128 0 128 100 255 0 0
+note 0 C3 7 90
+note 0 E3 7 90
+note 0 G3 7 90
+note 0 B3 7 90
+param pan 128 8
+note 8 C3 7 90
+note 8 E3 7 90
+note 8 G3 7 90
+param pan 192 16
+note 16 C3 7 90
+note 16 E3 7 90
+note 16 G3 7 90
+param pan 255 24
+note 24 C3 7 90
+note 24 E3 7 90
+note 24 G3 7 90
+sweep pan 0 255 32 47
+note 32 D3 15 90
+note 32 F3 15 90
+note 32 A3 15 90
+expect sound 0 7
+expect sound 32 47
+expect idle 70

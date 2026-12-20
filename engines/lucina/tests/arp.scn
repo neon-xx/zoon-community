@@ -1,0 +1,11 @@
+# lucina: the arp track's preset 0 through the arpeggiator.
+tempo 120
+steps 16
+tail 1.0
+track arp
+preset 60 160 0 50 0 30 128 77 35 110 128 128 0 127 0 0 0 0
+note 0 C3 16 100
+note 0 E3 16 100
+note 0 G3 16 100
+expect sound 0 15
+expect idle 24

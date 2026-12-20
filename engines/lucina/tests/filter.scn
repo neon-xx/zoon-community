@@ -1,0 +1,32 @@
+# lucina: the filter page (flag 0x04): cutoff swept up and down at each resonance, into the high-pass half, then
+# self-oscillation at the top of the resonance with the cutoff swept; P2's envelope on plucks.
+tempo 120
+steps 64
+tail 1.0
+track lead
+preset 40 0 0 60 255 30 0 0 0 0 128 128 0 128 100 255 0 0
+note 0 C3 15 100
+sweep filter 0 128 0 8
+sweep filter 128 255 8 15
+param resonance 160 16
+note 16 C3 15 100
+sweep filter 20 120 16 24
+sweep filter 120 20 24 31
+param resonance 255 32
+param filter 40 32
+note 32 C3 15 100
+sweep filter 20 115 32 47
+param resonance 60 48
+param filter 30 48
+param p2 200 48
+param sustain 0 48
+note 48 C3 1 100
+note 50 G3 1 100
+note 52 C4 1 100
+note 54 Eb4 1 127
+note 56 C2 1 60
+expect sound 0 15
+expect sound 16 31
+expect sound 32 47
+expect sound 48 57
+expect idle 72
