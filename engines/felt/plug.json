@@ -1,7 +1,7 @@
 {
   "name": "felt",
   "kind": "synth",
-  "summary": "Felt piano: detuned string pairs, a soft hammer and a long two-stage decay, computed in 5 KB.",
+  "summary": "Hushed felt piano for late-night chords and soft basses, its strings drifting wide.",
   "memoryslot": 65,
   "engine_version": 1,
   "plug": {
@@ -17,9 +17,9 @@
   },
   "presets": "presets.json",
   "doc": {
-    "type": "computed felt piano",
-    "p1": { "text": "The tone: from muffled felt to the piano's open, bright partials." },
-    "p2": { "text": "The detune of each note's string pairs: one clean string to a slow stereo shimmer." },
+    "type": "hushed felt keys",
+    "p1": { "text": "From muffled felt to an open, bright piano." },
+    "p2": { "text": "Detunes each note's two strings, from one clean string to a slow stereo shimmer." },
     "keys": false
   },
   "author": "neon-xx"
