@@ -20,5 +20,11 @@
     ]
   },
   "presets": "presets.json",
+  "doc": {
+    "type": "plucked ladder bass",
+    "p1": { "text": "Sweeps the character: a round sub, a plucky 101, a thick Moog of three saws, then resonant squelch.", "zones": [{ "to": 63, "name": "smooth" }, { "to": 127, "name": "101" }, { "to": 159, "name": "thick" }, { "to": 223, "name": "Moog" }, { "to": 255, "name": "gnarly" }] },
+    "p2": { "text": "Drive: a warmer, pushed ladder, then grit to fuzz.", "zones": [{ "to": 128, "name": "warm" }, { "to": 255, "name": "fuzz" }] },
+    "keys": false
+  },
   "author": "neon-xx"
 }
