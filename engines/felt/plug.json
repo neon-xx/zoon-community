@@ -16,5 +16,11 @@
     ]
   },
   "presets": "presets.json",
+  "doc": {
+    "type": "computed felt piano",
+    "p1": { "text": "The tone: from muffled felt to the piano's open, bright partials." },
+    "p2": { "text": "The detune of each note's string pairs: one clean string to a slow stereo shimmer." },
+    "keys": false
+  },
   "author": "neon-xx"
 }
