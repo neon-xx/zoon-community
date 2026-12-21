@@ -3,26 +3,27 @@
  * 4-pole ladder with its own pluck envelope, then drive. For the OP-Z's bass track (mono there), also the lead, arp
  * and chord tracks.
  *
- *   P1  character   one sweep through nine rows, linear between (every row at the loudness of the others):
- *                   0     smooth:  saw + sub, the ladder 0.8 octave above the note: round, nearly a sine and its sub
- *                   64    101:     saw + sub, the ladder plucked open 2.5 octaves (150 ms), resonance 0.25
- *                   96    101 edge: the pluck 3.5 octaves in 120 ms, resonance 0.4
+ *   P1  character   one sweep through nine rows, linear between (every row at the loudness of the others), each
+ *                   its oscillators, its pluck's time and its drive:
+ *                   0     smooth:  saw + sub, clean
+ *                   64    101:     saw + sub, a quick pluck (150 ms), a little drive
+ *                   96    101 edge: the pluck in 120 ms
  *                   128   thick:   two more saws +-6 cents fade in, the sub down
- *                   160   Moog:    three saws +-10 cents, the ladder more open, a slower pluck (260 ms)
- *                   192   edge:    +-14 cents, the pluck 4 octaves in 150 ms, resonance 0.45
- *                   224.. gnarly:  +-20 .. 28 cents, the sub back up, the pluck 5 .. 5.5 octaves in 110 .. 90 ms,
- *                                  resonance 0.65 .. 0.78: squelch
- *   P2  drive       0 .. 128: the ladder's input 1 .. 1.7 x into its own soft clip (warm, thicker); 128 .. 255: up to
- *                   8 x into it, its output through a second soft clip (z - z |z| / 2) driven 1 .. 8 x with an offset
- *                   up to 0.15 (even harmonics): grit to fuzz. The level compensated per 32 bytes (a little louder at
- *                   the top, as a drive pedal).
- *   filter, resonance  the OS's track filter, after brute (a 12 dB/oct biquad with no envelope: the pluck is brute's)
+ *                   160   Moog:    three saws +-10 cents, a slower pluck (260 ms)
+ *                   192   edge:    +-14 cents, the pluck in 150 ms, driven harder
+ *                   224.. gnarly:  +-20 .. 28 cents, the sub back up, the pluck in 110 .. 90 ms, the drive into
+ *                                  grit and fuzz (the ladder's input up to 8 x into its own soft clip, its output
+ *                                  through a second one, z - z |z| / 2, with an offset: even harmonics)
+ *   P2  env         the pluck's depth: 0 .. 6 octaves over the filter knob, x the velocity's accent
+ *   filter          the ladder's cutoff, 25 Hz .. 15.4 kHz at C4, half key tracking (flag 4: the OS's track
+ *                   filter off, the knob is brute's)
+ *   resonance       the ladder's, from its measured self-oscillation table: the top fifth self-oscillates
  *   ADSR            the host's, on the amplitude. The pluck restarts on each note-on, not on legato notes: slides keep
  *                   the ladder where it was, as a 101's envelope with legato.
  *
- * The pluck: the ladder's cutoff is the note's pitch (full key tracking: every note the same tone) x 2^base, plus
- * 2^(depth x p), p falling exponentially from 1 at the note-on by the row's time, its depth x velocity (0.55 .. 1: an
- * accent). Each note starts from rest with its saws at fixed phases: the same punch every time.
+ * The pluck: the ladder's cutoff is the filter knob's, plus 2^(depth x p), p falling exponentially from 1 at the
+ * note-on by the row's time, its depth P2 x velocity (0.55 .. 1: an accent). Each note starts from rest with its saws
+ * at fixed phases: the same punch every time.
  *
  * The voice: lucina's PolyBLEP oscillators (wraps found per block, the sub's edges on the main saw's wraps) and her
  * ladder (four one-poles, the averaged fourth stage fed back through x - x |x| / 2, the resonance from its measured
@@ -31,11 +32,11 @@
  * envelope stepped per 4 samples, the gains ramped; upright's). Above 2 kHz the detuned saws and the sub fade out
  * (gone at 3 kHz): their edges are what costs up there, and a bass is long done by then.
  *
- * Loudness: at level 128, every P1 row within 0.8 dB and every P2 row within 2 dB of TE's bass median (-29.9 LUFS,
- * K-weighted); the presets within 0.2 dB of their track's median.
+ * Loudness: at level 128 with the filter and P2 centred, every P1 row within 0.1 dB of -24 LUFS (K-weighted, a C2
+ * bassline); each preset as loud as before the filter moved to the knob (within 0.1 dB).
  *
- * CPU (`opz cycles`): 137 cycles per sample per voice across P1 and P2, 144 at the top notes, worst mean 148
- * (a chord two octaves up at P1 and P2 255), worst block 155 (budget: target 150, sustained 167, one block 188).
+ * CPU (`opz cycles`): 138 cycles per sample per voice on average across the cases, 145 at the top notes, worst mean
+ * 149 (an LFO on pitch at P1 and P2 255), worst block 157 (budget: target 150, sustained 167, one block 188).
  *
  * Built with -mspecld-anomaly and -mcsync-anomaly (plug.json cflags, dev/docs/engines.md rule 10).
  *
@@ -48,13 +49,14 @@
 /* ---- constants ------------------------------------------------------------------------------------------------ */
 
 #define ROWS      9                     /* P1 rows, every 32 bytes */
-#define OCT_F0    1390357               /* log2(2^32 x 25 / 44100), Q16: log2(inc) - this = the note in octaves over 25 Hz */
 #define OCT_MAX   607308                /* 15.4 kHz */
 #define OCT_MIN   (-131072)
+#define OCT_C4    1612374               /* log2 of C4's increment, Q16: the key tracking's pivot */
+#define ENV_OCT   6                     /* P2 at 255: the pluck opens the ladder 6 octaves (x the velocity's accent) */
 #define W_LOG2E   86214u                /* 2 pi 25 / 44100 x log2 e, Q24 */
 #define TOP_FADE  194783000u            /* 2 kHz: the detuned saws and the sub start fading */
 #define TOP_GONE  292174000u            /* 3 kHz: gone, the main saw alone (a bass's top: two edges a period cost) */
-#define OUT_GAIN  24800                 /* the loudness, Q15 (set against TE's bass median) */
+#define OUT_GAIN  29810                 /* the loudness, Q15 (the rows at the filter and P2 centred: -24 LUFS) */
 
 /* P1's rows (computed by tables.py): the main saw's, the sub's and each detuned saw's gains (Q15 of full scale, every
  * row's mix at the rms of a 0.2 saw), the detune (Q31 >> 16 of the increment), the ladder's base and pluck depth over the note (octaves, Q8), the pluck's decay per block (Q15) and
@@ -63,12 +65,13 @@ static const int16_t k_a1[ROWS]   = { 2799, 3513, 3998, 3998, 3651, 3348, 3147, 
 static const int16_t k_sub[ROWS]  = { 3421, 3194, 2998, 2998, 2434, 1762, 1798, 2737, 2875 };
 static const int16_t k_det[ROWS]  = { 0, 0, 0, 0, 2434, 3348, 3417, 2737, 2731 };
 static const int16_t k_cent[ROWS] = { 0, 0, 0, 0, 114, 189, 265, 379, 530 };
-static const int16_t k_base[ROWS] = { 205, 333, 410, 512, 640, 768, 640, 461, 384 };
-static const int16_t k_env[ROWS]  = { 205, 333, 640, 896, 768, 640, 1024, 1280, 1408 };
 static const int16_t k_dec[ROWS]  = { 32610, 32578, 32452, 32374, 32553, 32586, 32452, 32339, 32244 };
-static const int16_t k_res[ROWS]  = { 0, 3277, 8192, 13107, 8192, 6553, 14745, 21299, 25558 };
+/* the drive each row runs at (the old P2 byte x 128): clean at smooth, fuzz at gnarly */
+static const int16_t k_pdrv[ROWS] = { 2560, 3840, 6400, 8960, 11520, 14080, 19200, 25600, 30080 };
 static const int16_t k_lvl[ROWS]  = { 17100, 17196, 18426, 20675, 23197, 26329, 32767, 26329, 26000 };
-/* P2's level compensation, every 32 bytes (Q15) */
+/* each row's output trim, after the drive (Q15): every row within 0.5 dB at the filter and P2 centred */
+static const int16_t k_trim[ROWS] = { 29878, 28869, 26634, 24289, 25734, 26034, 22681, 31295, 32767 };
+/* the drive's level compensation, every 32 x 256 of it (Q15) */
 static const int16_t k_drv[ROWS]  = { 27570, 25144, 22932, 21156, 19074, 9895, 6538, 5827, 5438 };
 
 /* lucina's: the feedback that self-oscillates the ladder at 1.2 x its threshold, by the coefficient (Q15), k / 8 */
@@ -435,21 +438,24 @@ void render(fract32 *out, uint32_t pitch, int32_t pitchSlope, void *state, const
 
     /* ---- the ladder: cutoff, resonance, drive --------------------------------------------------------------- */
     Lad f;
-    int32_t oct = log2_q16(inc) - OCT_F0 + (row_lerp(k_base, u1) << 8);
-    oct += opz_mul_q31(row_lerp(k_env, u1) << 8, opz_mul_q31(s->pl, s->acc << 16));
+    /* the filter knob: 25 Hz .. 15.4 kHz at C4, half key tracking; P2: the pluck's depth (x the velocity's accent) */
+    int32_t uf = opz_param_u16(params[OPZ_P_FILTER]);
+    int32_t oct = uf * 9 + ((uf * 35) >> 7) + ((log2_q16(inc) - OCT_C4) >> 1);
+    oct += opz_mul_q31((int32_t)u2 * ENV_OCT, opz_mul_q31(s->pl, s->acc << 16));
     s->pl = opz_mul_q31(s->pl, row_lerp(k_dec, u1) << 16);
     fract32 g = lp_coef(oct);
     f.g = fresh ? g : s->g;
     f.dg = (g - f.g) >> 6;
     s->g = f.g + f.dg * OPZ_BLOCK_FRAMES;
-    int32_t res = row_lerp(k_res, u1);
+    int32_t res = opz_param_u16(params[OPZ_P_RESONANCE]) >> 1;                     /* Q15 */
     int32_t g16 = g >> 16, gi = g16 >> 12, gf = g16 & 4095;
     int32_t kmax = k_kmax[gi] + (((k_kmax[gi + 1] - k_kmax[gi]) * gf) >> 12);
     f.kq = (res * kmax) >> 15;
     int32_t comp = clampi(32768 + 2 * f.kq, 32768, 65536);                          /* 1 + k / 4, Q15 */
-    /* drive: the input 2^(1.5 u2) up to byte 128, 2^(3 u2) .. 8 x past it; the clipper 2^(3 t), t = 2 u2 - 1 */
-    int32_t t2 = clampi((int32_t)u2 * 2 - 65536, 0, 65535);
-    uint32_t pre = exp2_q16((int32_t)((u2 * 3) >> 1) + (t2 * 3 >> 1));            /* Q16: 1 .. 8 */
+    /* drive (P1's row): the input 2^(1.5 du) up to 128 x 256, 2^(3 du) .. 8 x past it; the clipper 2^(3 t), t = 2 du - 1 */
+    uint32_t du = (uint32_t)row_lerp(k_pdrv, u1) * 2u;
+    int32_t t2 = clampi((int32_t)du * 2 - 65536, 0, 65535);
+    uint32_t pre = exp2_q16((int32_t)((du * 3) >> 1) + (t2 * 3 >> 1));            /* Q16: 1 .. 8 */
     int32_t m = (int32_t)(((pre >> 3) * (uint32_t)comp) >> 16);                    /* pre comp / 8, Q15: up to 2 */
     f.post = clampi((int32_t)(exp2_q16(t2 * 3) >> 4), 4096, 32767);                /* Q12 */
     f.bias = (t2 * 4915) >> 16;
@@ -491,7 +497,7 @@ void render(fract32 *out, uint32_t pitch, int32_t pitchSlope, void *state, const
 #endif
 
     /* ---- gains: level x velocity x track x key x the drive's compensation ------------------------------------------- */
-    fract32 lvl = mul16(row_lerp(k_drv, u2), OUT_GAIN);
+    fract32 lvl = mul16(mul16(row_lerp(k_drv, du), row_lerp(k_trim, u1)) >> 16, OUT_GAIN);
     fract32 dl, dr;
     opz_voice_gains(&s->gains, params, opz_mul_q31(s->amp, lvl), opz_key_gain(inc), &dl, &dr);
     OPZ_ADSR_LEVEL(env) = out_block(out, buf, s, env, dl, dr);

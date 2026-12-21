@@ -7,23 +7,24 @@
     "-mspecld-anomaly",
     "-mcsync-anomaly"
   ],
-  "engine_version": 1,
+  "engine_version": 2,
   "plug": {
     "id": 62503,
-    "version": 1,
+    "version": 2,
     "name": "brute",
     "trackmask": 240,
-    "flags": 0,
+    "flags": 4,
     "parameter_names": [
       "character",
-      "drive"
+      "env"
     ]
   },
   "presets": "presets.json",
   "doc": {
     "type": "plucked ladder bass",
-    "p1": { "text": "Sweeps the character: a round sub, a plucky 101, a thick Moog of three saws, then resonant squelch.", "zones": [{ "to": 63, "name": "smooth" }, { "to": 127, "name": "101" }, { "to": 159, "name": "thick" }, { "to": 223, "name": "Moog" }, { "to": 255, "name": "gnarly" }] },
-    "p2": { "text": "Drive: a warmer, pushed ladder, then grit to fuzz.", "zones": [{ "to": 128, "name": "warm" }, { "to": 255, "name": "fuzz" }] },
+    "p1": { "text": "Sweeps the character: a clean round sub, a plucky 101, a thick Moog of three saws, then driven squelch.", "zones": [{ "to": 63, "name": "smooth" }, { "to": 127, "name": "101" }, { "to": 159, "name": "thick" }, { "to": 223, "name": "Moog" }, { "to": 255, "name": "gnarly" }] },
+    "p2": { "text": "Filter envelope depth: how far each note plucks the ladder open, harder with velocity." },
+    "knobs": { "filter": { "text": "Cutoff of brute's own 24 dB ladder, following the keys by half." }, "resonance": { "text": "The ladder's resonance: its top fifth self-oscillates." } },
     "keys": false
   },
   "author": "neon-xx"

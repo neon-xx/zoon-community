@@ -1,9 +1,9 @@
-# brute: P1 through its nine rows (smooth, 101, thick, gnarly) on one bassline, drive off then on.
+# brute: P1 through its nine rows (smooth, 101, thick, Moog, gnarly) on one bassline, the pluck at half, then deeper.
 tempo 110
 steps 72
 tail 1.0
 track bass
-preset 0 0 0 100 255 30 0 0 128 0 128 128 0 128 100 255 0 0
+preset 0 128 0 100 255 30 0 0 128 0 128 128 0 128 100 255 0 0
 param p1 0 0
 note 0 36 1 110
 note 1 36 1 85
@@ -85,6 +85,6 @@ note 68 43 1 110
 note 69 36 1 85
 note 70 46 1 85
 note 71 48 1 85
-param p2 200 36
+param p2 230 36
 expect sound 0 70
 expect idle 80

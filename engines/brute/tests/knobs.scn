@@ -1,4 +1,4 @@
-# brute: P1 and P2 swept under a chord with pitch bends, then every knob at 0 and at 255 on extreme notes.
+# brute: P1 (character) and P2 (the pluck) swept under a chord with pitch bends, then every knob at 0 and at 255 on extreme notes.
 tempo 120
 steps 32
 tail 2.0
