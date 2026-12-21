@@ -27,8 +27,14 @@
  *                   the ladder where it was, as a classic mono synth's envelope does with legato.
  *
  * The pluck: the ladder's cutoff is the filter knob's, plus 2^(depth x p), p falling exponentially from 1 at the
- * note-on by the row's time, its depth P2 x velocity (0.55 .. 1: an accent). Each note starts from rest with its saws
- * at fixed phases: the same punch every time.
+ * note-on by the row's time, its depth P2 x velocity (0.55 .. 1: an accent). Each note starts from rest, its main saw
+ * at phase 0 (the same punch every time) and the two detuned saws at random phases.
+ *
+ * The detune is uneven: the upper saw 1.23 x the row's spacing above, the lower 0.77 x below (the cents above are
+ * their mean). Spaced evenly, both beat against the main saw at one rate and the spectrum repeats exactly at that
+ * rate, the same way on every note: a steady, predictable pulse (version 3). Uneven, with their ratio near the golden
+ * one, the three saws beat at three rates of equal strength that never line up, and the random phases start each
+ * note's movement elsewhere.
  *
  * The voice: lucina's PolyBLEP oscillators (wraps found per block, the sub's edges on the main saw's wraps) and her
  * ladder (four one-poles, the averaged fourth stage fed back through x - x |x| / 2, the resonance from its measured
@@ -38,12 +44,13 @@
  * (gone at 3 kHz): their edges are what costs up there, and a bass is long done by then.
  *
  * Loudness: at level 128 with the filter and P2 centred, every P1 row within 0.1 dB of -24 LUFS (K-weighted, a C2
- * bassline) at no resonance. The presets with resonance are 1.5 .. 4.4 dB louder than version 2's: the bass the
+ * bassline) at no resonance, rows 128 .. 192 trimmed 1.4 .. 2.5 dB for the random phases (the even ones partly
+ * cancelled the saws at each attack). The presets with resonance are 1.5 .. 4.4 dB louder than version 2's: the bass the
  * shelf keeps.
  *
- * CPU (`opz cycles`): 146 cycles per sample per voice on average across the cases, worst mean 158, worst block 166
+ * CPU (`opz cycles`): 146 cycles per sample per voice on average across the cases, worst mean 158, worst block 165
  * (budget: target 150, sustained 167, one block 188). The ladder's stages multiply the high halves directly
- * (mul_hh, as lucina's version 2), which pays for most of the shelf.
+ * (mul_hh, as lucina's version 2), which pays for most of the shelf. The random phases cost nothing per sample.
  *
  * Built with -mspecld-anomaly and -mcsync-anomaly (plug.json cflags, dev/docs/engines.md rule 10).
  *
@@ -78,7 +85,7 @@ static const int16_t k_dec[ROWS]  = { 32610, 32578, 32452, 32374, 32553, 32586, 
 static const int16_t k_pdrv[ROWS] = { 2560, 3840, 6400, 8960, 11520, 14080, 19200, 25600, 30080 };
 static const int16_t k_lvl[ROWS]  = { 17100, 17196, 18426, 20675, 23197, 26329, 32767, 26329, 26000 };
 /* each row's output trim, after the drive (Q15): every row within 0.5 dB at the filter and P2 centred */
-static const int16_t k_trim[ROWS] = { 29878, 28869, 26634, 24289, 25734, 26034, 22681, 31295, 32767 };
+static const int16_t k_trim[ROWS] = { 29878, 28869, 26634, 24289, 21909, 19516, 18466, 31295, 32767 };
 /* the drive's level compensation, every 32 x 256 of it (Q15) */
 static const int16_t k_drv[ROWS]  = { 27570, 25144, 22932, 21156, 19074, 9895, 6538, 5827, 5438 };
 
@@ -87,6 +94,7 @@ static const int16_t k_kmax[9] = { 19661, 20076, 21205, 22602, 22766, 22345, 196
 
 typedef struct State {
     uint32_t ph[3];             /* the saws: the main, +detune, -detune */
+    uint32_t seed;              /* the side saws' start phases, a new pair each note */
     int32_t sub;                /* 1 high, -1 low */
     fract32 x0, y[4], g;        /* the ladder: its feedback, stages, coefficient at the last block's end */
     fract32 lo;                 /* the bass shelf's low-pass memory */
@@ -115,6 +123,7 @@ void init(void *state, uint32_t track, uint32_t arg2, void *mem, void *scratch)
     State *s = state;
     opz_clear(s, sizeof(State));
     s->track_gain = opz_track_gain(track);
+    s->seed = 0x9e3779b9u * (track + 1);
     s->sub = 1;
     s->fresh = 1;
 }
@@ -420,16 +429,18 @@ void render(fract32 *out, uint32_t pitch, int32_t pitchSlope, void *state, const
 
     uint32_t u1 = (uint32_t)opz_param_u16(params[OPZ_P_P1]), u2 = (uint32_t)opz_param_u16(params[OPZ_P_P2]);
 
-    /* a note-on: the voice from rest, its saws at fixed phases (every note's attack the same), the pluck at its top */
+    /* a note-on: the voice from rest, the main saw at 0, the side saws at random phases, the pluck at its top */
     int fresh = s->fresh;
     if (fresh) {
         s->fresh = 0;
         s->x0 = 0;
         s->lo = 0;
         s->y[0] = s->y[1] = s->y[2] = s->y[3] = 0;
+        /* the main saw at 0 (the attack's edge), the side saws anywhere: each note's beating starts elsewhere */
+        s->seed += pitch;
         s->ph[0] = 0;
-        s->ph[1] = 0x55555556u;
-        s->ph[2] = 0xaaaaaaaau;
+        s->ph[1] = (uint32_t)opz_noise(&s->seed);
+        s->ph[2] = (uint32_t)opz_noise(&s->seed);
         s->sub = 1;
         s->pl = OPZ_ONE;
     }
@@ -482,8 +493,9 @@ void render(fract32 *out, uint32_t pitch, int32_t pitchSlope, void *state, const
     Dco d;
     uint32_t dt = (uint32_t)opz_mul_q31((int32_t)inc, cent << 16);
     d.inc[0] = inc;
-    d.inc[1] = inc + dt;
-    d.inc[2] = inc - dt;
+    /* uneven: 1.23 up, 0.77 down, their ratio near the golden one: three beat rates that never fall into one pulse */
+    d.inc[1] = inc + dt + (dt >> 2) - (dt >> 6);
+    d.inc[2] = inc - dt + (dt >> 2) - (dt >> 6);
     for (int k = 0; k < 3; k++) d.v[k] = s->ph[k] ^ 0x80000000u;
     a1 = (a1 * m) >> 15;                                    /* the drive / 8 in the gains: under 8000 */
     ad = (ad * m) >> 15;
