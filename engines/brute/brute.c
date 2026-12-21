@@ -17,7 +17,12 @@
  *   P2  env         the pluck's depth: 0 .. 6 octaves over the filter knob, x the velocity's accent
  *   filter          the ladder's cutoff, 25 Hz .. 15.4 kHz at C4, half key tracking (flag 4: the OS's track
  *                   filter off, the knob is brute's)
- *   resonance       the ladder's, from its measured self-oscillation table: the top fifth self-oscillates
+ *   resonance       the ladder's, from its measured self-oscillation table: the top fifth self-oscillates. A low
+ *                   shelf after the ladder (a one-pole an octave under the cutoff, its gain 1.5 x the feedback) gives
+ *                   back the lows the resonance takes: the sub and the root within 0.5 dB of no resonance at any
+ *                   setting (a ladder alone loses up to 8.5 dB, mostly in its input's saturation, which the
+ *                   resonance fills; a high-pass in the feedback was tried: it weakens the resonance as much as it
+ *                   saves the lows)
  *   ADSR            the host's, on the amplitude. The pluck restarts on each note-on, not on legato notes: slides keep
  *                   the ladder where it was, as a 101's envelope with legato.
  *
@@ -33,10 +38,12 @@
  * (gone at 3 kHz): their edges are what costs up there, and a bass is long done by then.
  *
  * Loudness: at level 128 with the filter and P2 centred, every P1 row within 0.1 dB of -24 LUFS (K-weighted, a C2
- * bassline); each preset as loud as before the filter moved to the knob (within 0.1 dB).
+ * bassline) at no resonance. The presets with resonance are 1.5 .. 4.4 dB louder than version 2's: the bass the
+ * shelf keeps.
  *
- * CPU (`opz cycles`): 138 cycles per sample per voice on average across the cases, 145 at the top notes, worst mean
- * 149 (an LFO on pitch at P1 and P2 255), worst block 157 (budget: target 150, sustained 167, one block 188).
+ * CPU (`opz cycles`): 146 cycles per sample per voice on average across the cases, worst mean 158, worst block 166
+ * (budget: target 150, sustained 167, one block 188). The ladder's stages multiply the high halves directly
+ * (mul_hh, as lucina's version 2), which pays for most of the shelf.
  *
  * Built with -mspecld-anomaly and -mcsync-anomaly (plug.json cflags, dev/docs/engines.md rule 10).
  *
@@ -52,6 +59,7 @@
 #define OCT_MAX   607308                /* 15.4 kHz */
 #define OCT_MIN   (-131072)
 #define OCT_C4    1612374               /* log2 of C4's increment, Q16: the key tracking's pivot */
+#define SHELF_SH  1                     /* the bass shelf: a one-pole at g / 2, an octave under the cutoff */
 #define ENV_OCT   6                     /* P2 at 255: the pluck opens the ladder 6 octaves (x the velocity's accent) */
 #define W_LOG2E   86214u                /* 2 pi 25 / 44100 x log2 e, Q24 */
 #define TOP_FADE  194783000u            /* 2 kHz: the detuned saws and the sub start fading */
@@ -81,6 +89,7 @@ typedef struct State {
     uint32_t ph[3];             /* the saws: the main, +detune, -detune */
     int32_t sub;                /* 1 high, -1 low */
     fract32 x0, y[4], g;        /* the ladder: its feedback, stages, coefficient at the last block's end */
+    fract32 lo;                 /* the bass shelf's low-pass memory */
     fract32 pl;                 /* the pluck, Q31 */
     fract32 amp, track_gain;
     OpzGains gains;
@@ -296,6 +305,7 @@ typedef struct Lad {
     fract32 g, dg;              /* the coefficient (Q31) at the block's start and its step per sample */
     int32_t kq;                 /* feedback / 8, Q15 */
     int32_t post;               /* the clipper's drive, Q12 (8 x at most) */
+    int32_t shelf;              /* the bass shelf's gain, Q15: the lows the resonance took, given back */
     int32_t bias;               /* the clipper's offset, Q15 */
 } Lad;
 
@@ -306,25 +316,31 @@ typedef struct Lad {
  */
 __attribute__((noinline)) static void ladder_block(fract32 *buf, State *s, const Lad *f)
 {
-    fract32 y1 = s->y[0], y2 = s->y[1], y3 = s->y[2], y4 = s->y[3], fbs = s->x0, g = f->g, dg = f->dg;
-    int32_t kq = f->kq, post = f->post, bias = f->bias;
+    fract32 y1 = s->y[0], y2 = s->y[1], y3 = s->y[2], y4 = s->y[3], fbs = s->x0, lo = s->lo, g = f->g, dg = f->dg;
+    /* the feedback (low half) and the shelf (high half) in one register, the clipper's drive in a high half */
+    int32_t ks = pack2(f->kq, f->shelf), post = shl(f->post, 16), bias = f->bias;
     for (int i = 0; i < OPZ_BLOCK_FRAMES; i++) {
         fract32 x = opz_shl_q31(buf[i], 3);                     /* the drive, its gain already in the DCO's */
-        x = opz_sub_q31(x, opz_shl_q31(mul16(fbs >> 17, kq), 3));
+        x = opz_sub_q31(x, opz_shl_q31(mul_hl(fbs >> 1, ks), 3));
         int32_t v = clampi(x >> 16, -32767, 32767);
         x = shl(v, 16) - (mul16(v, opz_abs_q31(v)) >> 1);
-        int32_t g16 = g >> 16;
         fract32 last = y4;
-        y1 = opz_add_q31(y1, mul16(opz_sub_q31(x, y1) >> 16, g16));
-        y2 = opz_add_q31(y2, mul16(opz_sub_q31(y1, y2) >> 16, g16));
-        y3 = opz_add_q31(y3, mul16(opz_sub_q31(y2, y3) >> 16, g16));
-        y4 = opz_add_q31(y4, mul16(opz_sub_q31(y3, y4) >> 16, g16));
+        y1 = opz_add_q31(y1, mul_hh(opz_sub_q31(x, y1), g));       /* the high halves multiplied: mul16(d >> 16, g16) */
+        y2 = opz_add_q31(y2, mul_hh(opz_sub_q31(y1, y2), g));
+        y3 = opz_add_q31(y3, mul_hh(opz_sub_q31(y2, y3), g));
+        y4 = opz_add_q31(y4, mul_hh(opz_sub_q31(y3, y4), g));
         fbs = y4 + last;
         g += dg;
-        int32_t z = clampi((mul16(fbs >> 17, post) >> 12) + bias, -32767, 32767);
+        /* the bass shelf: the output's lows (a one-pole at an octave under the cutoff, at half scale) x shelf added
+         * back, at a quarter scale: no sum can overflow (|fbs| < 1), so no saturating adds */
+        fract32 h = fbs >> 1;
+        lo += mul_hh(h - lo, g >> SHELF_SH);
+        fract32 o = (h >> 1) + mul_hh(lo, ks);
+        int32_t z = clampi((mul_hh(o, post) >> 11) + bias, -32767, 32767);
         buf[i] = z - (mul16(z, opz_abs_q31(z)) >> 17);          /* z - z |z| / 2, Q15 in the word's low half */
     }
     s->x0 = fbs;
+    s->lo = lo;
     s->y[0] = y1;
     s->y[1] = y2;
     s->y[2] = y3;
@@ -409,6 +425,7 @@ void render(fract32 *out, uint32_t pitch, int32_t pitchSlope, void *state, const
     if (fresh) {
         s->fresh = 0;
         s->x0 = 0;
+        s->lo = 0;
         s->y[0] = s->y[1] = s->y[2] = s->y[3] = 0;
         s->ph[0] = 0;
         s->ph[1] = 0x55555556u;
@@ -452,6 +469,7 @@ void render(fract32 *out, uint32_t pitch, int32_t pitchSlope, void *state, const
     int32_t kmax = k_kmax[gi] + (((k_kmax[gi + 1] - k_kmax[gi]) * gf) >> 12);
     f.kq = (res * kmax) >> 15;
     int32_t comp = clampi(32768 + 2 * f.kq, 32768, 65536);                          /* 1 + k / 4, Q15 */
+    f.shelf = clampi(f.kq + (f.kq >> 1), 0, 32767);                                 /* 1.5 kq: the lows level at any resonance */
     /* drive (P1's row): the input 2^(1.5 du) up to 128 x 256, 2^(3 du) .. 8 x past it; the clipper 2^(3 t), t = 2 du - 1 */
     uint32_t du = (uint32_t)row_lerp(k_pdrv, u1) * 2u;
     int32_t t2 = clampi((int32_t)du * 2 - 65536, 0, 65535);
