@@ -1,7 +1,7 @@
 {
   "name": "brute",
   "kind": "synth",
-  "summary": "Bass synth: saws and a sub through a plucked ladder, smooth to gnarly, with drive. Mono on the bass track, poly elsewhere.",
+  "summary": "Snappy bass that plucks round and clean or grinds into fuzz, its ladder squelching under resonance.",
   "memoryslot": 67,
   "cflags": [
     "-mspecld-anomaly",
