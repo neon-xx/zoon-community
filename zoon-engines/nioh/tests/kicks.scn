@@ -1,0 +1,43 @@
+# nioh: the kick variants. Key 19 (C5) pitched: P1 at 0, noon and 255 (an octave down, G#1, an octave up), P2's sweep
+# (none, the 909's, the zap), Decay at its top (the boom). Keys 21 (D5, pitched) and 23 (E5, the 909's) reversed:
+# 1, 4 and 16 steps, each click on its step; then rolling on the grid in the loop mode, and cut in the gate mode.
+tempo 120
+steps 96
+tail 0.5
+track kick
+preset 128 128 0 200 128 0 0 0 128 0 128 200 0 128 100 255 0 0
+param p1 128
+param p2 128
+param decay 128
+note 0 C5 1 100
+param p1 0 1
+note 2 C5 1 100
+param p1 255 3
+note 4 C5 1 100
+param p1 128 5
+param p2 0 5
+note 6 C5 1 100
+param p2 255 7
+note 8 C5 1 100
+param p2 128 9
+param decay 255 9
+note 10 C5 1 100
+param decay 0 38
+note 40 D5 1 100
+param decay 48 43
+note 44 D5 1 100
+param decay 255 51
+note 52 E5 1 100
+param decay 0 71
+note 72 E5 1 100
+param note_style 200 75
+note 76 D5 8 100
+param note_style 140 87
+param decay 48 87
+note 88 E5 2 100
+expect sound 0 1
+expect sound 40 41
+expect sound 66 68
+expect silence 70 72
+expect sound 84 85
+expect silence 91 96

@@ -1,0 +1,59 @@
+# otoh: Attack's two halves on every model (BD, SD, LT, RS, CP, CB, CY, OH, CH, boom, BD rev): 0 and 100 (the
+# fade-in's range), then 160 and 255 (the metal swelling in reversed into its hit, the others with a growing noise
+# transient; none on the reversed kick, which ends on its own click).
+tempo 120
+steps 176
+tail 2.5
+track kick
+allow host
+preset 128 128 0 128 128 0 0 0 128 0 128 200 0 128 100 255 0 0
+param attack 0 0
+note 0 F3 1 100
+note 4 G3 1 100
+note 8 A3 1 100
+note 12 D4 1 100
+note 16 E4 1 100
+note 20 F4 1 100
+note 24 G4 1 100
+note 28 A4 1 100
+note 32 B4 1 100
+note 36 C5 1 100
+note 40 E5 1 100
+param attack 100 44
+note 44 F3 1 100
+note 48 G3 1 100
+note 52 A3 1 100
+note 56 D4 1 100
+note 60 E4 1 100
+note 64 F4 1 100
+note 68 G4 1 100
+note 72 A4 1 100
+note 76 B4 1 100
+note 80 C5 1 100
+note 84 E5 1 100
+param attack 160 88
+note 88 F3 1 100
+note 92 G3 1 100
+note 96 A3 1 100
+note 100 D4 1 100
+note 104 E4 1 100
+note 108 F4 1 100
+note 112 G4 1 100
+note 116 A4 1 100
+note 120 B4 1 100
+note 124 C5 1 100
+note 128 E5 1 100
+param attack 255 132
+note 132 F3 1 100
+note 136 G3 1 100
+note 140 A3 1 100
+note 144 D4 1 100
+note 148 E4 1 100
+note 152 F4 1 100
+note 156 G4 1 100
+note 160 A4 1 100
+note 164 B4 1 100
+note 168 C5 1 100
+note 172 E5 1 100
+expect sound 0 176
+expect idle 210

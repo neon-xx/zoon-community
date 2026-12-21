@@ -1,0 +1,516 @@
+diff --git a/engines/nioh/CHANGELOG.md b/engines/nioh/CHANGELOG.md
+index d10065a5..e58ef4e0 100644
+--- a/engines/nioh/CHANGELOG.md
++++ b/engines/nioh/CHANGELOG.md
+@@ -1,5 +1,6 @@
+ # nioh changelog
+ 
++- **14** (louder build by neon-xx, not zoon's): +3 dB on every sound, the loudest test voice under zoon's -6 dBFS ceiling.
+ - **13**: no hang on the cymbals' and the open hat's tails: the quiet parts' decoding without the short loop that can stop the OP-Z (a constant beep). Same sound.
+ - **12**: the clap's filters stay stable at the top octaves (octave +2 with P1 up ran away); no hit lost when the OS renders a voice before its note-on is done; the rim's top mode no longer drops to 50 Hz at extreme tunings; a closed hat's choke set in render (rule 6).
+ - **11**: built against the speculative loads that can hang the OP-Z (rule 10). Same sound.
+diff --git a/engines/nioh/nioh.c b/engines/nioh/nioh.c
+index 6abd14a4..f2def3ee 100644
+--- a/engines/nioh/nioh.c
++++ b/engines/nioh/nioh.c
+@@ -1,4 +1,9 @@
+ /*
++ * LOUDER BUILD (neon-xx, 2026-12-22, plug version 14): modified from zoon's nioh, +3 dB on every sound. The output
++ * stage adds each product shifted by 2 (x 4) instead of twice (x 2): +6 dB at the same size and cost, then the
++ * level constant trimmed to leave +3 dB, the most that keeps every test's loudest voice under zoon's ceiling
++ * (-6 dBFS: a full-scale oscillator through TE's gains + 2 dB). Not zoon's release: see zoon's repository for that.
++ *
+  * nioh — a TR-909 kit for the OP-Z's drum tracks (kick, snare, perc, sample): the 909's eleven sounds on the
+  * white keys in its panel's order, their accented hits on the black keys, a pitched kick and two reversed ones.
+  *
+@@ -2886,9 +2891,9 @@ __attribute__((noinline)) static void out_clean(fract32 *out, int32_t gl, int32_
+         "R0 = [I0++];\n\t"
+         "LSETUP (1f, 2f) LC0 = P2;\n"
+         "1: R3 = (A1 = R0.H * %[g].H), R2 = (A0 = R0.H * %[g].L) || R1 = [I1++] || R0 = [I0++];\n\t"
+-        "R1 = R1 + R2 (S) || R4 = [I1++] || NOP;\n\t"
++        "R2 = R2 << 2 (S) || R4 = [I1++] || NOP;\n\t"
+         "R1 = R1 + R2 (S);\n\t"
+-        "R4 = R4 + R3 (S) || [I2++] = R1 || NOP;\n\t"
++        "R3 = R3 << 2 (S) || [I2++] = R1 || NOP;\n\t"
+         "R4 = R4 + R3 (S);\n"
+         "2: %[g] = %[g] +|+ %[dg] (S) || [I2++] = R4 || NOP;\n\t"
+         : [g] "+d"(g)
+@@ -2898,8 +2903,8 @@ __attribute__((noinline)) static void out_clean(fract32 *out, int32_t gl, int32_
+     for (int j = 0; j < OPZ_BLOCK_FRAMES; j++) {
+         int32_t y = s_buf[j] >> 16;
+         fract32 pl = mul16(y, gl), pr = mul16(y, gr);
+-        out[2 * j] = opz_add_q31(opz_add_q31(out[2 * j], pl), pl);
+-        out[2 * j + 1] = opz_add_q31(opz_add_q31(out[2 * j + 1], pr), pr);
++        out[2 * j] = opz_add_q31(out[2 * j], opz_shl_q31(pl, 2));
++        out[2 * j + 1] = opz_add_q31(out[2 * j + 1], opz_shl_q31(pr, 2));
+         gl = clampi(gl + dgl, -32768, 32767);   /* as the saturating vector add */
+         gr = clampi(gr + dgr, -32768, 32767);
+     }
+@@ -2922,16 +2927,16 @@ __attribute__((noinline)) static void out_ramp(fract32 *out, int32_t l0, int32_t
+         "R0 = [I0++];\n\t"
+         "LSETUP (1f, 2f) LC0 = P2;\n"
+         "1: R2 = (A0 = R0.H * %[gl].H) || R1 = [I1++] || NOP;\n\t"
+-        "R1 = R1 + R2 (S) || R4 = [I1++] || NOP;\n\t"
++        "R2 = R2 << 2 (S) || R4 = [I1++] || NOP;\n\t"
+         "R1 = R1 + R2 (S);\n\t"
+         "R2 = (A0 = R0.H * %[gr].H) || [I2++] = R1 || R0 = [I0++];\n\t"
+-        "R4 = R4 + R2 (S);\n\t"
++        "R2 = R2 << 2 (S);\n\t"
+         "R4 = R4 + R2 (S);\n\t"
+         "R2 = (A0 = R0.H * %[gl].H) || [I2++] = R4 || R1 = [I1++];\n\t"
+-        "R1 = R1 + R2 (S) || R4 = [I1++] || NOP;\n\t"
++        "R2 = R2 << 2 (S) || R4 = [I1++] || NOP;\n\t"
+         "R1 = R1 + R2 (S);\n\t"
+         "R2 = (A0 = R0.H * %[gr].H) || [I2++] = R1 || R0 = [I0++];\n\t"
+-        "R4 = R4 + R2 (S);\n\t"
++        "R2 = R2 << 2 (S);\n\t"
+         "R4 = R4 + R2 (S);\n\t"
+         "%[gl] = %[gl] + %[sl] (NS) || [I2++] = R4 || NOP;\n"
+         "2: %[gr] = %[gr] + %[sr] (NS);\n\t"
+@@ -2944,8 +2949,8 @@ __attribute__((noinline)) static void out_ramp(fract32 *out, int32_t l0, int32_t
+         for (int k = j; k < j + 2; k++) {
+             int32_t y = s_buf[k] >> 16;
+             fract32 pl = mul16(y, a), pr = mul16(y, b);
+-            out[2 * k] = opz_add_q31(opz_add_q31(out[2 * k], pl), pl);
+-            out[2 * k + 1] = opz_add_q31(opz_add_q31(out[2 * k + 1], pr), pr);
++            out[2 * k] = opz_add_q31(out[2 * k], opz_shl_q31(pl, 2));
++            out[2 * k + 1] = opz_add_q31(out[2 * k + 1], opz_shl_q31(pr, 2));
+         }
+         gl += sl;
+         gr += sr;
+@@ -3211,7 +3216,7 @@ __attribute__((optimize("Os", "no-tree-loop-distribute-patterns"))) void render(
+     /* velocity and accent (0.65 + 0.35 accent x the accent dial: up to +3.7 dB); the level: the track's x the level
+      * tweak (<= 0.5), then the key's (-24 .. +6 dB: x 2 at most) */
+     fract32 va = mulq(s->vel, 0x53333333 + mulq(s->acc, 0x2ccccccd));
+-    fract32 amp = mulq(mulq(2147483600, s->track_gain), level_gain());
++    fract32 amp = mulq(mulq(1516700591, s->track_gain), level_gain());
+     int32_t kdb = clampi(opz_table(KIT, s->key, LEVEL), -24, 6);
+     if (kdb) amp = opz_shl_q31(mulq(amp, (fract32)(exp2q(kdb * 10885) << 14)), 1);   /* 2^(dB / 6.02), Q30 */
+     int32_t sv = dial(params[OPZ_P_RELEASE]);
+diff --git a/engines/nioh/plug.json b/engines/nioh/plug.json
+index 4c2f84e3..47b3631a 100644
+--- a/engines/nioh/plug.json
++++ b/engines/nioh/plug.json
+@@ -4,10 +4,10 @@
+   "summary": "House and techno iconic drum machine, beefed up.",
+   "memoryslot": 7,
+   "cflags": ["-mspecld-anomaly", "-mcsync-anomaly"],
+-  "engine_version": 12,
++  "engine_version": 13,
+   "plug": {
+     "id": 62905,
+-    "version": 13,
++    "version": 14,
+     "name": "nioh",
+     "trackmask": 15,
+     "flags": 8,
+diff --git a/engines/nioh/tests/clap.scn b/engines/nioh/tests/clap.scn
+index 4019c9fb..350ce1a5 100644
+--- a/engines/nioh/tests/clap.scn
++++ b/engines/nioh/tests/clap.scn
+@@ -15,4 +15,4 @@ note 40 E6 1 100
+ note 48 E8 1 100
+ expect sound 48 50
+ expect idle 56
+-expect voice_peak_below -10
++expect voice_peak_below -7
+diff --git a/engines/nioh/tests/golden/accent.sha256 b/engines/nioh/tests/golden/accent.sha256
+index b86effd1..11d169bb 100644
+--- a/engines/nioh/tests/golden/accent.sha256
++++ b/engines/nioh/tests/golden/accent.sha256
+@@ -1 +1 @@
+-12d65500734c654e2a43c5e56a24967a63ddc599d7fc68c9d15f67943e10ed64  accent.wav
++a196e27a957d45af25061e30a577ed6b161e2e08b2f7f85d2866c726c4a6eee9  accent.wav
+diff --git a/engines/nioh/tests/golden/attack.sha256 b/engines/nioh/tests/golden/attack.sha256
+index fa646b88..ed05618c 100644
+--- a/engines/nioh/tests/golden/attack.sha256
++++ b/engines/nioh/tests/golden/attack.sha256
+@@ -1 +1 @@
+-689c2eec9d533767804a883f8ca9ea21a9dca8ac9c5550b702659f94fc8634d4  attack.wav
++975f9f662757a4f830138371fdd80dc67cd89d697ecb2b35a448d52a3fc45079  attack.wav
+diff --git a/engines/nioh/tests/golden/choke.sha256 b/engines/nioh/tests/golden/choke.sha256
+index e0447523..ef335bd7 100644
+--- a/engines/nioh/tests/golden/choke.sha256
++++ b/engines/nioh/tests/golden/choke.sha256
+@@ -1 +1 @@
+-282113f5c54fcd75587e0a58a3a48a2e415d98b5841092e2a793a2380c724b37  choke.wav
++6167672495dcb7981f835397fda50a148b891dc16dc0264af39c571a3a230401  choke.wav
+diff --git a/engines/nioh/tests/golden/clap.sha256 b/engines/nioh/tests/golden/clap.sha256
+index c81917a5..28d5978f 100644
+--- a/engines/nioh/tests/golden/clap.sha256
++++ b/engines/nioh/tests/golden/clap.sha256
+@@ -1 +1 @@
+-55490a730357301797c592e424a813b6ac1da1b7f6b21c570ace15c9acb9e9fe  clap.wav
++17433f5f0fdd34a80b03fef8737405b1802b5db68b54b04b16c66ee3eb785a01  clap.wav
+diff --git a/engines/nioh/tests/golden/drive.sha256 b/engines/nioh/tests/golden/drive.sha256
+index 75c74614..6491a0de 100644
+--- a/engines/nioh/tests/golden/drive.sha256
++++ b/engines/nioh/tests/golden/drive.sha256
+@@ -1 +1 @@
+-d53f8a939f2742738ad7c0693611bcff4b7e46fe31c984fc7d4cb6bdd3f1ac0d  drive.wav
++e76a62f1bee516ec89bad4b656f80053ed1cd354d6d4657db5060cae3165873a  drive.wav
+diff --git a/engines/nioh/tests/golden/fallback.sha256 b/engines/nioh/tests/golden/fallback.sha256
+index 19e0c3a7..189a41fb 100644
+--- a/engines/nioh/tests/golden/fallback.sha256
++++ b/engines/nioh/tests/golden/fallback.sha256
+@@ -1 +1 @@
+-f6e5f79a8e19a184be859f1d5195bb3325ab10578822e164bc22cf0d1d81c56c  fallback.wav
++2f43bd7b7ac116745cefbe1ccc7716e9de43ed45c21a164566f532db1145e16f  fallback.wav
+diff --git a/engines/nioh/tests/golden/groove.sha256 b/engines/nioh/tests/golden/groove.sha256
+index a3633703..81500457 100644
+--- a/engines/nioh/tests/golden/groove.sha256
++++ b/engines/nioh/tests/golden/groove.sha256
+@@ -1 +1 @@
+-4767100580cac2dbb7d61210688f9c9a5226abdf370711d545e186bdd75d59b2  groove.wav
++1c8d55c030fdd3ec0079713d1d7245a35a38423a15ab5357b38b8e9abdda806d  groove.wav
+diff --git a/engines/nioh/tests/golden/high.sha256 b/engines/nioh/tests/golden/high.sha256
+index 4a92bab0..8e3c0485 100644
+--- a/engines/nioh/tests/golden/high.sha256
++++ b/engines/nioh/tests/golden/high.sha256
+@@ -1 +1 @@
+-f0feeddefb6f9e89e8234261eedefc138d7bf0ed771d899413e39470e5b1fac6  high.wav
++1ce4b7344b05677072d71b0fa719d59d4e2405bb130022e44e9fd42045e297d4  high.wav
+diff --git a/engines/nioh/tests/golden/hold.sha256 b/engines/nioh/tests/golden/hold.sha256
+index 1a5ee6d7..547dd725 100644
+--- a/engines/nioh/tests/golden/hold.sha256
++++ b/engines/nioh/tests/golden/hold.sha256
+@@ -1 +1 @@
+-f41831273ed0ca4ceb2c9c9fb51eb67e049c71baf17ea746c7055838107df31e  hold.wav
++007c9b2f308b04fd8a51c355dbc2d619e57e7ec0091ef55296612fe0b109daf4  hold.wav
+diff --git a/engines/nioh/tests/golden/keys.sha256 b/engines/nioh/tests/golden/keys.sha256
+index fda3c046..89a4e602 100644
+--- a/engines/nioh/tests/golden/keys.sha256
++++ b/engines/nioh/tests/golden/keys.sha256
+@@ -1 +1 @@
+-4d52eb7b793393120a36f655275d9ffd9dc5739bc885b00becb2205f416800d7  keys.wav
++20c61482d8d77e6585e8615003291d05e90b0a6e0eb417908d6430beaaba1d73  keys.wav
+diff --git a/engines/nioh/tests/golden/kicks.sha256 b/engines/nioh/tests/golden/kicks.sha256
+index 60d58c06..41bcd73d 100644
+--- a/engines/nioh/tests/golden/kicks.sha256
++++ b/engines/nioh/tests/golden/kicks.sha256
+@@ -1 +1 @@
+-2ec72c4b5f709e0c343d2824228f1502c49217fd97a1c28060dc90d1b53ca699  kicks.wav
++5926d0e49bdde787186f53f9d74a35d6aa15cbbc3a9df08a12df13d9ef9ac97b  kicks.wav
+diff --git a/engines/nioh/tests/golden/knobs.sha256 b/engines/nioh/tests/golden/knobs.sha256
+index d6e84a41..2b01022d 100644
+--- a/engines/nioh/tests/golden/knobs.sha256
++++ b/engines/nioh/tests/golden/knobs.sha256
+@@ -1 +1 @@
+-f1ad87eb25163240a2d587675fdf056703337ff8a9efcb64f58426e8dab2b743  knobs.wav
++29950f54e2ae3bf2b333d0043ea8260e7858de86eee21a95e858322816c3bd68  knobs.wav
+diff --git a/engines/nioh/tests/golden/modes.sha256 b/engines/nioh/tests/golden/modes.sha256
+index 332a3aec..0bbfeb4f 100644
+--- a/engines/nioh/tests/golden/modes.sha256
++++ b/engines/nioh/tests/golden/modes.sha256
+@@ -1 +1 @@
+-1ab01d6a60d738d152d1edafec3bf26ed0d395106e91023fab40e7236aff72d4  modes.wav
++7949960d56df836cfc0a0443cbc2a6b98a4caa7dc54df6081a457ad35bb7896f  modes.wav
+diff --git a/engines/nioh/tests/golden/poly.sha256 b/engines/nioh/tests/golden/poly.sha256
+index 82fc483a..15061ab0 100644
+--- a/engines/nioh/tests/golden/poly.sha256
++++ b/engines/nioh/tests/golden/poly.sha256
+@@ -1 +1 @@
+-f1c4b2ddb81b8ed3e0c5135da9c43268b6ebb9a90dd348dfe9f12abf577c6f85  poly.wav
++da89825be4e9b74b7a53e891d9c87441494ba57210406a7043e6659f1f55381f  poly.wav
+diff --git a/engines/nioh/tests/golden/retrig.sha256 b/engines/nioh/tests/golden/retrig.sha256
+index 54979789..a2033393 100644
+--- a/engines/nioh/tests/golden/retrig.sha256
++++ b/engines/nioh/tests/golden/retrig.sha256
+@@ -1 +1 @@
+-baf396b07321875b949fd9e41af06097cfa0a3905b50708bb759fd46a54c83dd  retrig.wav
++d269de6a5feb6e575263d4e7de6c83441cb4d3e859295b84b7122c4480549773  retrig.wav
+diff --git a/engines/nioh/tests/golden/rev90.sha256 b/engines/nioh/tests/golden/rev90.sha256
+index e0a6e5e5..6b511883 100644
+--- a/engines/nioh/tests/golden/rev90.sha256
++++ b/engines/nioh/tests/golden/rev90.sha256
+@@ -1 +1 @@
+-1aae2cff641d3d8c5b29f8dd2253c2a1c8a2666f0c8fe5cec279619e8ef2c1bc  rev90.wav
++918788ed4e2283480db3cdb0032ce280133218440cd225ff0342a24807709a7a  rev90.wav
+diff --git a/engines/nioh/tests/golden/switch.sha256 b/engines/nioh/tests/golden/switch.sha256
+index 80c68d40..9d4a8c2e 100644
+--- a/engines/nioh/tests/golden/switch.sha256
++++ b/engines/nioh/tests/golden/switch.sha256
+@@ -1 +1 @@
+-cd01654bbb17b2eb0671a3863a7269565c118387671484dad048330e93c10124  switch.wav
++efb9d9eebaf7dc3b5b73563a3e50ef0ee8fa213034334bc44c42544603b6410f  switch.wav
+diff --git a/engines/nioh/tests/golden/tail.sha256 b/engines/nioh/tests/golden/tail.sha256
+index 49151611..a8396dd1 100644
+--- a/engines/nioh/tests/golden/tail.sha256
++++ b/engines/nioh/tests/golden/tail.sha256
+@@ -1 +1 @@
+-d5c77bfa39c8a2666d3459ef64ea4725d0a1ce5eddf54cd570ad2dc176e8cc0e  tail.wav
++84b9a24f59a8b82f8d875bf837e306ae9a391884938816b9e3f38188c4be5817  tail.wav
+diff --git a/engines/otoh/CHANGELOG.md b/engines/otoh/CHANGELOG.md
+index e3196b0d..a3311bd4 100644
+--- a/engines/otoh/CHANGELOG.md
++++ b/engines/otoh/CHANGELOG.md
+@@ -1,5 +1,6 @@
+ # otoh changelog
+ 
++- **17** (louder build by neon-xx, not zoon's): +2 dB on every sound, the loudest test voice under zoon's -6 dBFS ceiling.
+ - **16**: no phantom click in long reversed kicks. A safer build. Same sound otherwise.
+ - **15**: no short loop with a multiply in the cowbell and the hats (the shape that hung fuse). Same sound.
+ - **14**: no freeze from its loops (the cause of buffer's freezes). Same sound.
+diff --git a/engines/otoh/otoh.c b/engines/otoh/otoh.c
+index d6194fe1..429bfc5e 100644
+--- a/engines/otoh/otoh.c
++++ b/engines/otoh/otoh.c
+@@ -1,4 +1,9 @@
+ /*
++ * LOUDER BUILD (neon-xx, 2026-12-22, plug version 17): modified from zoon's otoh, +2 dB on every sound. The output
++ * stage adds each product shifted by 2 (x 4) instead of twice (x 2): +6 dB at the same size and cost, then the
++ * level constant trimmed to leave +2 dB, the most that keeps every test's loudest voice under zoon's ceiling
++ * (-6 dBFS: a full-scale oscillator through TE's gains + 2 dB). Not zoon's release: see zoon's repository for that.
++ *
+  * otoh — a TR-808 kit for the OP-Z's drum tracks (kick, snare, perc, sample): the 808's sixteen sounds on four
+  * octave pages, laid out as nioh lays out the 909: the sounds on the white keys in the panel's order, their accented
+  * hits on the black keys, a pitched 808 boom and two reversed kicks.
+@@ -5326,9 +5331,9 @@ __attribute__((noinline)) static void out_clean(fract32 *out, int32_t gl, int32_
+         "R0 = [I0++];\n\t"
+         "LSETUP (1f, 2f) LC0 = P2;\n"
+         "1: R3 = (A1 = R0.H * %[g].H), R2 = (A0 = R0.H * %[g].L) || R1 = [I1++] || R0 = [I0++];\n\t"
+-        "R1 = R1 + R2 (S) || R4 = [I1++] || NOP;\n\t"
++        "R2 = R2 << 2 (S) || R4 = [I1++] || NOP;\n\t"
+         "R1 = R1 + R2 (S);\n\t"
+-        "R4 = R4 + R3 (S) || [I2++] = R1 || NOP;\n\t"
++        "R3 = R3 << 2 (S) || [I2++] = R1 || NOP;\n\t"
+         "R4 = R4 + R3 (S);\n"
+         "2: %[g] = %[g] +|+ %[dg] (S) || [I2++] = R4 || NOP;\n\t"
+         : [g] "+d"(g)
+@@ -5338,8 +5343,8 @@ __attribute__((noinline)) static void out_clean(fract32 *out, int32_t gl, int32_
+     for (int j = 0; j < OPZ_BLOCK_FRAMES; j++) {
+         int32_t y = s_buf[j] >> 16;
+         fract32 pl = mul16(y, gl), pr = mul16(y, gr);
+-        out[2 * j] = opz_add_q31(opz_add_q31(out[2 * j], pl), pl);
+-        out[2 * j + 1] = opz_add_q31(opz_add_q31(out[2 * j + 1], pr), pr);
++        out[2 * j] = opz_add_q31(out[2 * j], opz_shl_q31(pl, 2));
++        out[2 * j + 1] = opz_add_q31(out[2 * j + 1], opz_shl_q31(pr, 2));
+         gl = clampi(gl + dgl, -32768, 32767);   /* as the saturating vector add */
+         gr = clampi(gr + dgr, -32768, 32767);
+     }
+@@ -5362,16 +5367,16 @@ __attribute__((noinline)) static void out_ramp(fract32 *out, int32_t l0, int32_t
+         "R0 = [I0++];\n\t"
+         "LSETUP (1f, 2f) LC0 = P2;\n"
+         "1: R2 = (A0 = R0.H * %[gl].H) || R1 = [I1++] || NOP;\n\t"
+-        "R1 = R1 + R2 (S) || R4 = [I1++] || NOP;\n\t"
++        "R2 = R2 << 2 (S) || R4 = [I1++] || NOP;\n\t"
+         "R1 = R1 + R2 (S);\n\t"
+         "R2 = (A0 = R0.H * %[gr].H) || [I2++] = R1 || R0 = [I0++];\n\t"
+-        "R4 = R4 + R2 (S);\n\t"
++        "R2 = R2 << 2 (S);\n\t"
+         "R4 = R4 + R2 (S);\n\t"
+         "R2 = (A0 = R0.H * %[gl].H) || [I2++] = R4 || R1 = [I1++];\n\t"
+-        "R1 = R1 + R2 (S) || R4 = [I1++] || NOP;\n\t"
++        "R2 = R2 << 2 (S) || R4 = [I1++] || NOP;\n\t"
+         "R1 = R1 + R2 (S);\n\t"
+         "R2 = (A0 = R0.H * %[gr].H) || [I2++] = R1 || R0 = [I0++];\n\t"
+-        "R4 = R4 + R2 (S);\n\t"
++        "R2 = R2 << 2 (S);\n\t"
+         "R4 = R4 + R2 (S);\n\t"
+         "%[gl] = %[gl] + %[sl] (NS) || [I2++] = R4 || NOP;\n"
+         "2: %[gr] = %[gr] + %[sr] (NS);\n\t"
+@@ -5384,8 +5389,8 @@ __attribute__((noinline)) static void out_ramp(fract32 *out, int32_t l0, int32_t
+         for (int k = j; k < j + 2; k++) {
+             int32_t y = s_buf[k] >> 16;
+             fract32 pl = mul16(y, a), pr = mul16(y, b);
+-            out[2 * k] = opz_add_q31(opz_add_q31(out[2 * k], pl), pl);
+-            out[2 * k + 1] = opz_add_q31(opz_add_q31(out[2 * k + 1], pr), pr);
++            out[2 * k] = opz_add_q31(out[2 * k], opz_shl_q31(pl, 2));
++            out[2 * k + 1] = opz_add_q31(out[2 * k + 1], opz_shl_q31(pr, 2));
+         }
+         gl += sl;
+         gr += sr;
+@@ -5644,7 +5649,7 @@ void render(fract32 *out, uint32_t pitch, int32_t pitchSlope, void *state, const
+     /* velocity (below 100: quieter; the accent is the voice's own, its trig's swing, its rise capped by the accent
+      * tweak); the level: the track's x the level tweak, then the key's (-24 .. +6 dB: x 2 at most) */
+     fract32 va = mulq(s->vel, acc_gain(s->sound, s->acc));
+-    fract32 amp = opz_shl_q31(mulq(mulq(2147483600, s->track_gain), level_gain()), 1);
++    fract32 amp = opz_shl_q31(mulq(mulq(1351760824, s->track_gain), level_gain()), 1);
+     int32_t kdb = clampi(opz_table(KIT, s->key, LEVEL), -24, 6);
+     if (kdb) amp = opz_shl_q31(mulq(amp, (fract32)(exp2q(kdb * 10885) << 14)), 1);   /* 2^(dB / 6.02), Q30 */
+     if (s->hlev) amp = opz_shl_q31(mulq(amp, (fract32)s->hlev << 16), 1);              /* humanize's level, Q30 */
+diff --git a/engines/otoh/plug.json b/engines/otoh/plug.json
+index e3c7dea8..e83067dd 100644
+--- a/engines/otoh/plug.json
++++ b/engines/otoh/plug.json
+@@ -4,10 +4,10 @@
+   "summary": "Legendary drum machine, with extra booming.",
+   "memoryslot": 6,
+   "cflags": ["-mspecld-anomaly", "-mcsync-anomaly"],
+-  "engine_version": 15,
++  "engine_version": 16,
+   "plug": {
+     "id": 62909,
+-    "version": 16,
++    "version": 17,
+     "name": "otoh",
+     "trackmask": 15,
+     "flags": 8,
+diff --git a/engines/otoh/tests/golden/accent.sha256 b/engines/otoh/tests/golden/accent.sha256
+index 1b7547bd..14a9f7bf 100644
+--- a/engines/otoh/tests/golden/accent.sha256
++++ b/engines/otoh/tests/golden/accent.sha256
+@@ -1 +1 @@
+-d8db8935e4336858c04987fabe55c15453c9e0f84d9d6e05f325df4ad59b9089  accent.wav
++96405fab6e72f3a468ca4c60110b3d1990dac61702da23c8ff77ae49ddebd163  accent.wav
+diff --git a/engines/otoh/tests/golden/attack.sha256 b/engines/otoh/tests/golden/attack.sha256
+index f93ab464..e4bca6ec 100644
+--- a/engines/otoh/tests/golden/attack.sha256
++++ b/engines/otoh/tests/golden/attack.sha256
+@@ -1 +1 @@
+-509baf96071f3d30835681806bd5c66407af436ed1b2c14bb5e72970a967d996  attack.wav
++df3cfeeaa2bf5c8b3c160556714a9ece6653f93cb22e4db0e0cbbbc188fd8d91  attack.wav
+diff --git a/engines/otoh/tests/golden/choke.sha256 b/engines/otoh/tests/golden/choke.sha256
+index 2be57c3e..d1a808c2 100644
+--- a/engines/otoh/tests/golden/choke.sha256
++++ b/engines/otoh/tests/golden/choke.sha256
+@@ -1 +1 @@
+-b3bbca994d4c27a9f6ceeece7f2ff81020bb9e71788f481d6a338858f6973f60  choke.wav
++e56747d31210da5a51cf5c38553165464c300fdb06f8472e904130dd78516aaf  choke.wav
+diff --git a/engines/otoh/tests/golden/cp.sha256 b/engines/otoh/tests/golden/cp.sha256
+index ae571627..4bdcbb58 100644
+--- a/engines/otoh/tests/golden/cp.sha256
++++ b/engines/otoh/tests/golden/cp.sha256
+@@ -1 +1 @@
+-06ca1a2a41f91f69770d5010fbe3efee37c02874266aac0a6534ad75594a9d7d  cp.wav
++d1419702b71d3c7681907f5981235f01f5326d7fd6130416685312ad67326420  cp.wav
+diff --git a/engines/otoh/tests/golden/drive.sha256 b/engines/otoh/tests/golden/drive.sha256
+index 216f5e80..8d8e4e49 100644
+--- a/engines/otoh/tests/golden/drive.sha256
++++ b/engines/otoh/tests/golden/drive.sha256
+@@ -1 +1 @@
+-65e9e6355fab147eea25dbe586554b7769b9e7e03135ea558e57f69385fb7165  drive.wav
++b8c440a0804f57a101ad041dd674dbaca2b0524445d50abcc2032b7ec4185e3b  drive.wav
+diff --git a/engines/otoh/tests/golden/fallback.sha256 b/engines/otoh/tests/golden/fallback.sha256
+index 91c41014..bb4fe46d 100644
+--- a/engines/otoh/tests/golden/fallback.sha256
++++ b/engines/otoh/tests/golden/fallback.sha256
+@@ -1 +1 @@
+-9aa4a4a9f84fb1ace369fec45a8d23861a63c7e90b0eee1cb017e2346b5548c0  fallback.wav
++aa9192b34d4713ab8ec21b60c4f35d34729153afdc8511bffa4ebeddfc59638e  fallback.wav
+diff --git a/engines/otoh/tests/golden/groove.sha256 b/engines/otoh/tests/golden/groove.sha256
+index bbfa401e..59b9d021 100644
+--- a/engines/otoh/tests/golden/groove.sha256
++++ b/engines/otoh/tests/golden/groove.sha256
+@@ -1 +1 @@
+-7ae15edbc85645b7203d8116aa1a2e2c1bc22ec3dd7fcfb49f24e6426d5f8351  groove.wav
++5fe06b2833fddf80fb5d4a2396ee89c3110c3812a09a1178bd60677adf4ce774  groove.wav
+diff --git a/engines/otoh/tests/golden/humanize.sha256 b/engines/otoh/tests/golden/humanize.sha256
+index 8c587f01..d90ec922 100644
+--- a/engines/otoh/tests/golden/humanize.sha256
++++ b/engines/otoh/tests/golden/humanize.sha256
+@@ -1 +1 @@
+-b4cca6f9a7848b4d2aef252c5e8a505deb89e0af5d1acfe9921e89f8bd94ef5b  humanize.wav
++62b6e406582b0fc501ff6f09663376bd129b9daae0d3a10bdeff9e2752aa18e0  humanize.wav
+diff --git a/engines/otoh/tests/golden/keys.sha256 b/engines/otoh/tests/golden/keys.sha256
+index db42cb80..b8108dd5 100644
+--- a/engines/otoh/tests/golden/keys.sha256
++++ b/engines/otoh/tests/golden/keys.sha256
+@@ -1 +1 @@
+-24080722754f6d9f49bc04905b55a1fe18b094a1f7c3ee4b61be3926f197756f  keys.wav
++b381f1460ef9a1f504b3d4e5925abd503494890ff3ab47eb7ba224309ce6db77  keys.wav
+diff --git a/engines/otoh/tests/golden/kicks.sha256 b/engines/otoh/tests/golden/kicks.sha256
+index 0dec3084..c274fd37 100644
+--- a/engines/otoh/tests/golden/kicks.sha256
++++ b/engines/otoh/tests/golden/kicks.sha256
+@@ -1 +1 @@
+-f857d83659ec6ab80a3f46f91f49323c89f236df2909a8152c3a7cd2a5d6c3d1  kicks.wav
++b4e60feac295be56c505bcaf6ac79920bb68f86953cf191abcd7929ca4291f7e  kicks.wav
+diff --git a/engines/otoh/tests/golden/knobs.sha256 b/engines/otoh/tests/golden/knobs.sha256
+index a6dc9282..d8ea35de 100644
+--- a/engines/otoh/tests/golden/knobs.sha256
++++ b/engines/otoh/tests/golden/knobs.sha256
+@@ -1 +1 @@
+-3222d7e6c3457e1301d78b6bf92a19e1b522f4650f9e13d5d6cdd6969e80230d  knobs.wav
++5a43b9bae6d037143c70d1b5c1a29ce59039743b49e1d8286134341d5c4af11a  knobs.wav
+diff --git a/engines/otoh/tests/golden/metal.sha256 b/engines/otoh/tests/golden/metal.sha256
+index a70504dd..38468fe8 100644
+--- a/engines/otoh/tests/golden/metal.sha256
++++ b/engines/otoh/tests/golden/metal.sha256
+@@ -1 +1 @@
+-beacebc5dae04ed412f9539387ba662accc9e94be803370da1062c7a27f64083  metal.wav
++ccff8441120aa7292076c8b437af079102c805187682623834d38ca70b64735e  metal.wav
+diff --git a/engines/otoh/tests/golden/modes.sha256 b/engines/otoh/tests/golden/modes.sha256
+index f11bbfba..6d790476 100644
+--- a/engines/otoh/tests/golden/modes.sha256
++++ b/engines/otoh/tests/golden/modes.sha256
+@@ -1 +1 @@
+-ce10b520b4f597adc95414a24501fb2bcd71ff852f03b774daeba5d51dd559c9  modes.wav
++725629132bc17bb284304b260d20404ac4f16237f7e75cd4571376443d48a2bd  modes.wav
+diff --git a/engines/otoh/tests/golden/pages.sha256 b/engines/otoh/tests/golden/pages.sha256
+index f5230e30..d44c4ba5 100644
+--- a/engines/otoh/tests/golden/pages.sha256
++++ b/engines/otoh/tests/golden/pages.sha256
+@@ -1 +1 @@
+-76491bda35f048a2825a83023057447ff9218dae4defdcc5abcbccf0511880c6  pages.wav
++939a51859fedc75e255212cefbbe3978c952d5817d399d42e8719d62bf0d7eea  pages.wav
+diff --git a/engines/otoh/tests/golden/poly.sha256 b/engines/otoh/tests/golden/poly.sha256
+index 4cf40316..ccfb0ee6 100644
+--- a/engines/otoh/tests/golden/poly.sha256
++++ b/engines/otoh/tests/golden/poly.sha256
+@@ -1 +1 @@
+-8e8ab8ccc8304feb6d613e9dd74103e1152bda6082443f996a454f4f6864c585  poly.wav
++3cf55f4b03aac7552258fe46e741a8d675054d6c18811cf6ec2fd181bc4717cc  poly.wav
+diff --git a/engines/otoh/tests/golden/rehit.sha256 b/engines/otoh/tests/golden/rehit.sha256
+index b149ca44..56f90e1c 100644
+--- a/engines/otoh/tests/golden/rehit.sha256
++++ b/engines/otoh/tests/golden/rehit.sha256
+@@ -1 +1 @@
+-b54060db115513744c6346eac352952c1004fd098b0d37ad94d552a7821149a4  rehit.wav
++a34cdd4c6aac6fe999448416ec493fb057b39a3dced97cd6a62eaea8c4c7a0ba  rehit.wav
+diff --git a/engines/otoh/tests/golden/retrig.sha256 b/engines/otoh/tests/golden/retrig.sha256
+index eab7f265..d3e53bdc 100644
+--- a/engines/otoh/tests/golden/retrig.sha256
++++ b/engines/otoh/tests/golden/retrig.sha256
+@@ -1 +1 @@
+-a0be30e3f4a8b2897b21c9ba52243f20e99715845dfe5de588f36ee96036b2f4  retrig.wav
++63c8504d7d11fd27b189958dfe59468f9018d6e51bd1fb056ab3538a703084ea  retrig.wav
+diff --git a/engines/otoh/tests/golden/rev90.sha256 b/engines/otoh/tests/golden/rev90.sha256
+index 8bcdaf02..641220e9 100644
+--- a/engines/otoh/tests/golden/rev90.sha256
++++ b/engines/otoh/tests/golden/rev90.sha256
+@@ -1 +1 @@
+-4a0572bab69451a24ebb09132704a487b6f87dc4d2a94680c2f394d728928403  rev90.wav
++9371c5b1da01d74225b0807ca83bfc7cffbaf6a2b17f3759eba32efcdbdeb964  rev90.wav
+diff --git a/engines/otoh/tests/golden/revlong.sha256 b/engines/otoh/tests/golden/revlong.sha256
+index 053615f6..13628e39 100644
+--- a/engines/otoh/tests/golden/revlong.sha256
++++ b/engines/otoh/tests/golden/revlong.sha256
+@@ -1 +1 @@
+-68cb5efd04b03a8b8e8fcc7f42b53c15c48fccb2f15301b49e946dcf4ce5c968  revlong.wav
++fe5621a40cfb6362673834921d8f393104e9ea3533c71437167dbfbfe5d2767a  revlong.wav
+diff --git a/engines/otoh/tests/golden/rs.sha256 b/engines/otoh/tests/golden/rs.sha256
+index 7262b6ab..12166b5a 100644
+--- a/engines/otoh/tests/golden/rs.sha256
++++ b/engines/otoh/tests/golden/rs.sha256
+@@ -1 +1 @@
+-380f6010355a57374e1f1ea09f6f71b79f8fc3efa1a6b902bc24537bfc2acc9f  rs.wav
++54727880623cc3622cc208bf491589b96c2e73203cffd7c040425339c7b2130a  rs.wav
+diff --git a/engines/otoh/tests/golden/sd.sha256 b/engines/otoh/tests/golden/sd.sha256
+index 9b337df1..3e2f9bec 100644
+--- a/engines/otoh/tests/golden/sd.sha256
++++ b/engines/otoh/tests/golden/sd.sha256
+@@ -1 +1 @@
+-9e6247a5a088d2b5a433dfe446fce685ea8bfe4be0d3a0cf2404a2cdfa24195a  sd.wav
++b53949240358dfb2a8fe31409d3b2b2c3c45e29219a62d5218e4ca41caf2a6a2  sd.wav
+diff --git a/engines/otoh/tests/golden/switch.sha256 b/engines/otoh/tests/golden/switch.sha256
+index 0416571e..1da37177 100644
+--- a/engines/otoh/tests/golden/switch.sha256
++++ b/engines/otoh/tests/golden/switch.sha256
+@@ -1 +1 @@
+-760e376bb3aee75fc4896ee69d97673acf45c08bc39d4e54f17b28213aa29bf6  switch.wav
++75a0f46ba97c2a25d3cf641680147e491101291cecbb8e351c86c026bb70ec44  switch.wav
+diff --git a/engines/otoh/tests/golden/tails.sha256 b/engines/otoh/tests/golden/tails.sha256
+index d4999e7f..e8593f6a 100644
+--- a/engines/otoh/tests/golden/tails.sha256
++++ b/engines/otoh/tests/golden/tails.sha256
+@@ -1 +1 @@
+-0497fbbd06c7155b86365b9627e2d7cb2ed08997e72ec0a09cd26ef15f53245f  tails.wav
++aa10cd211dc6cc02cfdeba91acf2c91420abc653ec9e68a8fda429ecfe21f36f  tails.wav
+diff --git a/engines/otoh/tests/golden/tom.sha256 b/engines/otoh/tests/golden/tom.sha256
+index accdc8fa..5cd16ee2 100644
+--- a/engines/otoh/tests/golden/tom.sha256
++++ b/engines/otoh/tests/golden/tom.sha256
+@@ -1 +1 @@
+-8fd186f59b9e09ff49ff92033758d15af2ba577856d85964d88eceb58fad496e  tom.wav
++57e81a4e4b9a93420cfee79edba2d733fceee5e53c8ef4dc6615ad432e6b0b5f  tom.wav

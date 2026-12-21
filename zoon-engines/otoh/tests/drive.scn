@@ -1,0 +1,57 @@
+# otoh: Release's two halves on BD, SD, LT, CP, CB, OH and the boom: 0 clean, 64 and 128 the compressor (punch, then
+# raised tails), 129 the warm drive's start, 192 and 255 into the crunch; the loudness held by the make-up.
+tempo 120
+steps 168
+tail 2.5
+track kick
+preset 128 128 0 128 128 0 0 0 128 0 128 200 0 128 100 255 0 0
+param release 0 0
+note 0 F3 1 100
+note 4 G3 1 100
+note 8 A3 1 100
+note 12 E4 1 100
+note 16 F4 1 100
+note 20 A4 1 100
+note 24 C5 1 100
+param release 64 28
+note 28 F3 1 100
+note 32 G3 1 100
+note 36 A3 1 100
+note 40 E4 1 100
+note 44 F4 1 100
+note 48 A4 1 100
+note 52 C5 1 100
+param release 128 56
+note 56 F3 1 100
+note 60 G3 1 100
+note 64 A3 1 100
+note 68 E4 1 100
+note 72 F4 1 100
+note 76 A4 1 100
+note 80 C5 1 100
+param release 129 84
+note 84 F3 1 100
+note 88 G3 1 100
+note 92 A3 1 100
+note 96 E4 1 100
+note 100 F4 1 100
+note 104 A4 1 100
+note 108 C5 1 100
+param release 192 112
+note 112 F3 1 100
+note 116 G3 1 100
+note 120 A3 1 100
+note 124 E4 1 100
+note 128 F4 1 100
+note 132 A4 1 100
+note 136 C5 1 100
+param release 255 140
+note 140 F3 1 100
+note 144 G3 1 100
+note 148 A3 1 100
+note 152 E4 1 100
+note 156 F4 1 100
+note 160 A4 1 100
+note 164 C5 1 100
+expect sound 0 168
+expect idle 200

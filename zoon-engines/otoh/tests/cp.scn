@@ -1,0 +1,92 @@
+# otoh: the hand clap and maracas (page 0 E4 CP, Db5 CP accented; page +1 E6 MA, Db7 MA accented) at the 808's
+# settings, then P1, P2 and Decay at 0 and at 255 with Sustain (ACCENT) at 0 and 255 (the clap's biggest room), the
+# velocity accent, the knobs swept across a ringing clap and maracas, and the gate and loop play modes.
+tempo 120
+steps 176
+tail 8.0
+track kick
+preset 128 128 0 128 128 0 0 0 128 0 128 200 0 128 100 255 0 0
+note 0 E4 1 100
+note 4 Db5 1 100
+note 8 E6 1 100
+note 10 Db7 1 100
+param p1 0 16
+param p2 0 16
+param decay 0 16
+param sustain 0 16
+note 16 E4 1 100
+note 18 Db5 1 100
+note 20 E6 1 127
+note 22 Db7 1 100
+param p1 255 28
+param p2 255 28
+param decay 255 28
+param sustain 255 28
+note 28 E4 1 100
+note 32 Db5 1 100
+note 36 E6 1 100
+note 40 Db7 1 100
+param p1 0 48
+param p2 255 48
+param decay 255 48
+note 48 E4 1 127
+param p1 255 52
+param p2 0 52
+param decay 0 52
+note 52 Db5 1 100
+note 56 E6 1 60
+note 58 Db7 1 100
+param p1 128 64
+param p2 128 64
+param decay 128 64
+param sustain 128 64
+note 64 E4 1 100
+sweep p1 0 255 64 72
+sweep p2 255 0 64 70
+sweep decay 0 255 66 90
+note 72 E6 1 110
+sweep p1 255 0 72 74
+sweep p2 0 255 72 74
+note 80 Db5 1 100
+sweep sustain 128 0 80 84
+param p1 128 92
+param p2 128 92
+param decay 128 92
+param sustain 128 92
+note 92 E4 1 40
+note 94 E4 1 115
+note 96 E6 1 40
+note 98 E6 1 127
+param note_style 160 104
+note 104 E4 1 100
+note 108 E6 4 100
+param note_style 224 116
+note 116 E4 8 100
+note 128 Db7 8 100
+param note_style 0 140
+note 140 E4 1 100
+expect sound 0 1
+expect sound 4 5
+expect sound 8 9
+expect sound 10 11
+expect sound 16 17
+expect sound 18 19
+expect sound 20 21
+expect sound 22 23
+expect sound 28 29
+expect sound 36 37
+expect sound 40 41
+expect sound 48 49
+expect sound 52 53
+expect sound 56 57
+expect sound 64 65
+expect sound 72 73
+expect sound 80 81
+expect sound 92 93
+expect sound 96 97
+expect sound 104 105
+expect sound 108 109
+expect sound 116 124
+expect sound 128 136
+expect sound 140 141
+expect idle 230

@@ -1,0 +1,378 @@
+{
+  "name": "otoh",
+  "kind": "drum",
+  "summary": "Legendary drum machine, with extra booming.",
+  "memoryslot": 6,
+  "cflags": ["-mspecld-anomaly", "-mcsync-anomaly"],
+  "engine_version": 16,
+  "plug": {
+    "id": 62909,
+    "version": 17,
+    "name": "otoh",
+    "trackmask": 15,
+    "flags": 8,
+    "parameter_names": ["tune", "tone"]
+  },
+  "presets": "presets.json",
+  "doc": {
+    "type": "deep thumping machine",
+    "p1": {
+      "text": "Tunes each sound down or up, booms in semitones."
+    },
+    "p2": {
+      "text": "Brightness and bite of each sound."
+    },
+    "knobs": {
+      "attack": {
+        "text": "A fade-in, then reversed metal and noise transients.",
+        "zones": [
+          {
+            "to": 128,
+            "name": "fade in"
+          },
+          {
+            "to": 255,
+            "name": "transient"
+          }
+        ]
+      },
+      "decay": {
+        "text": "Amplitude decay and snare's snap."
+      },
+      "sustain": {
+        "name": "accent",
+        "text": "Accent amount for black keys and velocity over 100."
+      },
+      "release": {
+        "name": "comp/drive",
+        "text": "Compression for punch, then a drive from warm to crunchy.",
+        "zones": [
+          {
+            "to": 0,
+            "name": "clean"
+          },
+          {
+            "to": 128,
+            "name": "compressor"
+          },
+          {
+            "to": 191,
+            "name": "warm"
+          },
+          {
+            "to": 255,
+            "name": "crunch"
+          }
+        ]
+      },
+      "note_style": {
+        "name": "play mode",
+        "text": "Loop mode rolls held keys."
+      }
+    },
+    "keys": {
+      "name": "sound",
+      "text": "Black keys play the sound on their left, accented. Octave up: congas, claves, maracas. Two octaves up: humanized kit. Octave down: a chromatic boom."
+    }
+  },
+  "tweaks": [
+    {
+      "name": "level",
+      "default": 134,
+      "min": 10,
+      "max": 200,
+      "unit": "%",
+      "description": "every sound's output level (134: a plain BD as loud as nioh's)"
+    },
+    {
+      "name": "accent",
+      "default": 4,
+      "min": 0,
+      "max": 14,
+      "unit": "dB",
+      "description": "the most a full accent (Sustain 255) adds to a hit's loudness: the 808's larger rises (BD +8, snare, toms and rim +12 .. 14 dB) scaled down to it; 14 keeps them all, 0 leaves only the accent's timbre"
+    },
+    {
+      "name": "choke",
+      "default": 47,
+      "min": 5,
+      "max": 500,
+      "unit": "ms",
+      "decimals": 1,
+      "description": "how fast a closed hat cuts an open one (the 808's: 47 ms)"
+    },
+    {
+      "name": "gate",
+      "default": 15,
+      "min": 10,
+      "max": 5000,
+      "unit": "ms",
+      "decimals": 1,
+      "description": "the gate play mode's release: how fast a hit ends at its note-off (an S-curve)"
+    },
+    {
+      "name": "roll",
+      "default": 2,
+      "min": 0,
+      "max": 4,
+      "labels": ["1/16", "1/24", "1/32", "1/48", "1/64"],
+      "description": "the loop play mode's rolls: a held key repeats at the tempo"
+    },
+    {
+      "name": "humanize",
+      "default": 255,
+      "min": 0,
+      "max": 255,
+      "description": "how far page +2's hits stray, each drawn anew (triangular: small ones the likeliest): at 255 level ±3 dB, Decay and P2 ±16 of 255 (never the pitch)"
+    },
+    {
+      "name": "silence",
+      "default": -90,
+      "min": -120,
+      "max": -48,
+      "step": 6,
+      "unit": "dB",
+      "description": "a voice whose sound is below this ends itself"
+    },
+    {
+      "name": "cmp_thr",
+      "default": 24,
+      "min": 0,
+      "max": 48,
+      "unit": "dB",
+      "description": "the compressor's threshold under each hit's peak at Release 128 (the knob sweeps it from 0)"
+    },
+    {
+      "name": "cmp_ratio",
+      "default": 50,
+      "min": 10,
+      "max": 200,
+      "decimals": 1,
+      "unit": ":1",
+      "description": "the compressor's ratio at Release 128 (the knob sweeps it from 1:1)"
+    },
+    {
+      "name": "cmp_att",
+      "default": 120,
+      "min": 0,
+      "max": 1000,
+      "decimals": 1,
+      "unit": "ms",
+      "description": "the compressor's attack: 0 follows each block's peak (a block late); longer lets the hits' fronts through, about 6 dB over their peak at most"
+    },
+    {
+      "name": "cmp_rel",
+      "default": 100,
+      "min": 5,
+      "max": 1000,
+      "unit": "ms",
+      "description": "the compressor's release"
+    },
+    {
+      "name": "cmp_floor",
+      "default": -60,
+      "min": -96,
+      "max": -30,
+      "unit": "dB",
+      "description": "under this level (of the voice's full scale) the compressor's make-up falls back, a dB a dB: a tail fades into its clean self instead of raising its last bits"
+    },
+    {
+      "name": "cmp_punch",
+      "default": 3,
+      "min": 0,
+      "max": 12,
+      "unit": "dB",
+      "description": "how far a compressed hit's front may pass over its clean peak (each block capped by its own peak, measured before its gain: a peak limiter); 0: never over it"
+    },
+    {
+      "name": "sat",
+      "default": 12,
+      "min": 0,
+      "max": 48,
+      "unit": "dB",
+      "description": "the saturator's boost at Release 191 (the warm half's top; 6 dB an octave of gain)"
+    },
+    {
+      "name": "drive",
+      "default": 72,
+      "min": 0,
+      "max": 84,
+      "unit": "dB",
+      "description": "the drive's boost at Release 255 (the crunch half rises to it from the saturator's); 84 dB clips every non-zero sample"
+    },
+    {
+      "name": "xover",
+      "default": 160,
+      "min": 80,
+      "max": 2000,
+      "unit": "Hz",
+      "description": "the drive's split: the lows under it go round the clip clean (half of them at 255)"
+    },
+    {
+      "name": "tr_len",
+      "default": 30,
+      "min": 2,
+      "max": 40,
+      "unit": "ms",
+      "description": "the attack transient's length at Attack 255 (from 1 ms just above 128); over 40 ms the snare's cost would pass the OP-Z's limit"
+    }
+  ],
+  "tables": [
+    {
+      "name": "kit",
+      "description": "one sound per key",
+      "follow": "key",
+      "rows": [
+        "BD",
+        "BD accent",
+        "SD",
+        "SD accent",
+        "LT",
+        "LT accent",
+        "MT",
+        "HT",
+        "HT accent",
+        "RS",
+        "RS accent",
+        "CP",
+        "CB",
+        "CB accent",
+        "CY",
+        "CY accent",
+        "OH",
+        "OH accent",
+        "CH",
+        "boom",
+        "CP accent",
+        "boom rev",
+        "CH accent",
+        "BD rev"
+      ],
+      "columns": [
+        {
+          "name": "sound",
+          "min": 0,
+          "max": 18,
+          "labels": [
+            "BD",
+            "SD",
+            "LT",
+            "MT",
+            "HT",
+            "LC",
+            "MC",
+            "HC",
+            "RS",
+            "CL",
+            "CP",
+            "MA",
+            "CB",
+            "CY",
+            "OH",
+            "CH",
+            "boom",
+            "boom rev",
+            "BD rev"
+          ],
+          "description": "which of the 808's sounds the key plays (page 0)"
+        },
+        {
+          "name": "alt",
+          "min": 0,
+          "max": 18,
+          "labels": [
+            "BD",
+            "SD",
+            "LT",
+            "MT",
+            "HT",
+            "LC",
+            "MC",
+            "HC",
+            "RS",
+            "CL",
+            "CP",
+            "MA",
+            "CB",
+            "CY",
+            "OH",
+            "CH",
+            "boom",
+            "boom rev",
+            "BD rev"
+          ],
+          "description": "the sound on the octave page above: the 808's switches flipped (LC, MC, HC, CL, MA)"
+        },
+        {
+          "name": "accent",
+          "min": 0,
+          "max": 1,
+          "labels": ["velocity", "full"],
+          "description": "velocity: accented from 100 to 127; full: always fully accented"
+        },
+        {
+          "name": "decay",
+          "min": 1,
+          "max": 100,
+          "unit": "%",
+          "description": "how far the decay dial reaches"
+        },
+        {
+          "name": "level",
+          "min": -24,
+          "max": 6,
+          "unit": "dB",
+          "description": "the sound's level in the kit"
+        },
+        {
+          "name": "choke",
+          "min": 0,
+          "max": 2,
+          "labels": ["none", "closed", "open"],
+          "description": "a closed hat cuts the open hats ringing on its track"
+        },
+        {
+          "name": "transient",
+          "min": 5,
+          "max": 80,
+          "unit": "kHz",
+          "decimals": 1,
+          "description": "the colour of the attack's transient (the attack dial's upper half, on all but the metal)"
+        },
+        {
+          "name": "tr_level",
+          "min": -12,
+          "max": 12,
+          "unit": "dB",
+          "description": "the attack transient's level (-6 dB: it sits under the 808's hits; the clap -9: its own noise masks it, and the two add up)"
+        }
+      ],
+      "values": [
+        [0, 0, 0, 100, 0, 0, 20, -6],
+        [0, 0, 1, 100, 0, 0, 20, -6],
+        [1, 1, 0, 100, 0, 0, 50, -6],
+        [1, 1, 1, 100, 0, 0, 50, -6],
+        [2, 5, 0, 100, 0, 0, 30, -6],
+        [2, 5, 1, 100, 0, 0, 30, -6],
+        [3, 6, 0, 100, 0, 0, 30, -6],
+        [4, 7, 0, 100, 0, 0, 35, -6],
+        [4, 7, 1, 100, 0, 0, 35, -6],
+        [8, 9, 0, 100, 0, 0, 35, -6],
+        [8, 9, 1, 100, 0, 0, 35, -6],
+        [10, 11, 0, 100, -3, 0, 45, -9],
+        [12, 12, 0, 100, 0, 0, 40, -6],
+        [12, 12, 1, 100, 0, 0, 40, -6],
+        [13, 13, 0, 100, 0, 0, 40, -6],
+        [13, 13, 1, 100, 0, 0, 40, -6],
+        [14, 14, 0, 100, 0, 2, 40, -6],
+        [14, 14, 1, 100, 0, 2, 40, -6],
+        [15, 15, 0, 100, 0, 1, 40, -6],
+        [16, 16, 0, 100, -2, 0, 20, -6],
+        [10, 11, 1, 100, -3, 0, 45, -9],
+        [17, 17, 0, 100, -2, 0, 20, -6],
+        [15, 15, 1, 100, 0, 1, 40, -6],
+        [18, 18, 0, 100, -2, 0, 20, -6]
+      ]
+    }
+  ]
+}

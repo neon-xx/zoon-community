@@ -1,0 +1,46 @@
+# otoh: every key of page 0 once on the kick track, a beat apart (each hit sounds and ends by itself), then the
+# switched sounds of page +1 (LC, MC, HC, CL, MA and their accents) and the boom page's lowest and highest keys.
+tempo 120
+steps 136
+tail 3.0
+track kick
+preset 128 128 0 128 128 0 0 0 128 0 128 200 0 128 100 255 0 0
+note 0 F3 1 100
+note 4 Gb3 1 100
+note 8 G3 1 100
+note 12 Ab3 1 100
+note 16 A3 1 100
+note 20 Bb3 1 100
+note 24 B3 1 100
+note 28 C4 1 100
+note 32 Db4 1 100
+note 36 D4 1 100
+note 40 Eb4 1 100
+note 44 E4 1 100
+note 48 F4 1 100
+note 52 Gb4 1 100
+note 56 G4 1 100
+note 60 Ab4 1 100
+note 64 A4 1 100
+note 68 Bb4 1 100
+note 72 B4 1 100
+note 76 C5 1 100
+note 80 Db5 1 100
+note 84 D5 1 100
+note 88 Eb5 1 100
+note 92 E5 1 100
+note 96 A5 1 100
+note 100 Bb5 1 100
+note 104 B5 1 100
+note 108 C6 1 100
+note 112 D6 1 100
+note 116 E6 1 100
+note 120 Db7 1 100
+note 124 F1 1 100
+note 130 E3 1 100
+expect sound 0 1
+expect sound 44 45
+expect sound 96 97
+expect sound 124 125
+expect idle 160
+expect voice_peak_below -3

@@ -1,0 +1,58 @@
+# nioh: Release leaving the compressor mid-hit on ringing hits (tom, kick, open hat, crash): 128 -> 129 (into the
+# saturator), 100 -> 160 and 128 -> 0 (clean); then into it (129 -> 128). The compressor's gain glides out over
+# ~11 ms instead of dropping in a block: no click.
+tempo 120
+steps 256
+tail 1.5
+track kick
+preset 128 128 0 255 128 0 0 0 128 0 128 200 0 128 100 255 0 0
+param release 128 0
+note 0 A3 1 100
+param release 129 2
+param release 128 16
+note 16 F3 1 100
+param release 129 18
+param release 128 32
+note 32 G4 1 100
+param release 129 34
+param release 128 48
+note 48 A4 1 100
+param release 129 50
+param release 100 64
+note 64 A3 1 100
+param release 160 66
+param release 100 80
+note 80 F3 1 100
+param release 160 82
+param release 100 96
+note 96 G4 1 100
+param release 160 98
+param release 100 112
+note 112 A4 1 100
+param release 160 114
+param release 128 128
+note 128 A3 1 100
+param release 0 130
+param release 128 144
+note 144 F3 1 100
+param release 0 146
+param release 128 160
+note 160 G4 1 100
+param release 0 162
+param release 128 176
+note 176 A4 1 100
+param release 0 178
+param release 129 192
+note 192 A3 1 100
+param release 128 194
+param release 129 208
+note 208 F3 1 100
+param release 128 210
+param release 129 224
+note 224 G4 1 100
+param release 128 226
+param release 129 240
+note 240 A4 1 100
+param release 128 242
+expect sound 0 244
+expect idle 268

@@ -1,0 +1,72 @@
+# otoh: humanize (the octave page two presses up: the kit, each hit a little off). Every sound of page 0 twice (each
+# pair the 808's hit, but for its free noise), then the same keys twice on page +2 (each hit a little off in level,
+# decay and tone, never in pitch: at the humanize tweak's 255 +-3 dB, +-16 of 255 on Decay and P2), then page +2's
+# plain and fully accented keys (an accented hit is only ever quieter), the boom page (never humanized) and a reversed
+# kick (its length kept); then a held snare and a closed hat rolling at 1/32 on page +2, each repeat drawn anew.
+tempo 120
+steps 152
+tail 2.0
+track kick
+allow host
+preset 128 128 0 160 128 0 0 0 128 0 128 200 0 128 100 255 0 0
+note 0 F3 1 100
+note 2 F3 1 100
+note 4 G3 1 100
+note 6 G3 1 100
+note 8 A3 1 100
+note 10 A3 1 100
+note 12 D4 1 100
+note 14 D4 1 100
+note 16 E4 1 100
+note 18 E4 1 100
+note 20 F4 1 100
+note 22 F4 1 100
+note 24 A4 1 100
+note 26 A4 1 100
+note 32 F7 1 100
+note 34 F7 1 100
+note 36 G7 1 100
+note 38 G7 1 100
+note 40 A7 1 100
+note 42 A7 1 100
+note 44 D8 1 100
+note 46 D8 1 100
+note 48 E8 1 100
+note 50 E8 1 100
+note 52 F8 1 100
+note 54 F8 1 100
+note 56 A8 1 100
+note 58 A8 1 100
+note 64 F7 1 100
+note 66 F7 1 100
+note 68 Gb7 1 100
+note 70 Gb7 1 100
+note 72 G7 1 100
+note 74 Ab7 1 100
+note 76 A7 1 100
+note 78 Bb7 1 100
+note 80 D8 1 100
+note 82 Eb8 1 100
+note 84 E8 1 100
+note 86 Db9 1 100
+note 88 F8 1 100
+note 90 G8 1 127
+note 92 A8 1 100
+note 94 B8 1 100
+note 96 C9 1 100
+note 98 C9 1 100
+note 100 29 1 100
+note 102 41 1 100
+param decay 32 103
+note 104 E9 4 100
+param decay 160 110
+param note_style 224 112
+note 112 G7 8 100
+note 128 B8 8 100
+param note_style 0 140
+expect sound 0 1
+expect sound 64 65
+expect sound 104 110
+expect sound 112 120
+expect sound 128 136
+expect voice_peak_below -6

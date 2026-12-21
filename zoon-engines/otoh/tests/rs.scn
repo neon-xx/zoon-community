@@ -1,0 +1,105 @@
+# otoh: the rim shot and claves (page 0 D4 RS, Eb4 RS accented; page +1 D6 CL, Eb6 CL accented) at the 808's
+# settings, then P1 (pitch), P2 (RS: IC21 against IC20a; CL: brightness) and Decay (RS: the ring; CL: the mute's
+# time) at 0 and at 255 with Sustain (ACCENT) at 0 and 255, crossed extremes, the knobs swept across ringing hits,
+# velocity accents and fast retriggers; each hit ends by itself.
+tempo 120
+steps 96
+tail 2.0
+track kick
+preset 128 128 0 128 128 0 0 0 128 0 128 200 0 128 100 255 0 0
+note 0 D4 1 100
+note 2 Eb4 1 100
+note 4 D6 1 100
+note 6 Eb6 1 100
+param p1 0 8
+param p2 0 8
+param decay 0 8
+param sustain 0 8
+note 8 D4 1 100
+note 10 Eb4 1 100
+note 12 D6 1 127
+note 14 Eb6 1 100
+param p1 255 16
+param p2 255 16
+param decay 255 16
+param sustain 255 16
+note 16 D4 1 100
+note 18 Eb4 1 100
+note 20 D6 1 100
+note 22 Eb6 1 100
+param p1 0 24
+param p2 255 24
+param decay 255 24
+note 24 Eb4 1 127
+note 26 Eb6 1 127
+param p1 255 28
+param p2 0 28
+param decay 0 28
+note 28 Eb4 1 100
+note 30 Eb6 1 100
+param p1 128 32
+param p2 128 32
+param decay 255 32
+param sustain 255 32
+note 32 Eb4 1 100
+sweep p1 0 255 32 34
+sweep p2 255 0 32 34
+note 36 Eb6 1 100
+sweep p1 255 0 36 38
+sweep p2 0 255 36 38
+sweep decay 255 0 36 38
+param p1 128 40
+param p2 128 40
+param decay 128 40
+param sustain 128 40
+note 40 D4 1 30
+note 42 D4 1 127
+note 44 D6 1 30
+note 46 D6 1 127
+note 48 D4 1 100
+note 48.25 Eb4 1 100
+note 48.5 D4 1 127
+note 48.75 Eb4 1 100
+note 52 D6 1 100
+note 52.25 Eb6 1 100
+note 52.5 D6 1 127
+note 52.75 Eb6 1 100
+param p1 0 56
+param p2 0 56
+param decay 255 56
+note 56 Eb4 1 127
+note 58 Eb6 1 127
+param p1 255 60
+param p2 255 60
+param decay 0 60
+note 60 D4 1 100
+note 62 D6 1 100
+expect sound 0 1
+expect sound 2 3
+expect sound 4 5
+expect sound 6 7
+expect sound 8 9
+expect sound 10 11
+expect sound 12 13
+expect sound 14 15
+expect sound 16 17
+expect sound 18 19
+expect sound 20 21
+expect sound 22 23
+expect sound 24 25
+expect sound 26 27
+expect sound 28 29
+expect sound 30 31
+expect sound 32 33
+expect sound 36 37
+expect sound 40 41
+expect sound 42 43
+expect sound 44 45
+expect sound 46 47
+expect sound 48 49
+expect sound 52 53
+expect sound 56 57
+expect sound 58 59
+expect sound 60 61
+expect sound 62 63
+expect idle 80

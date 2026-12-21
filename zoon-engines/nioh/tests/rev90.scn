@@ -1,0 +1,16 @@
+# nioh: the reversed kicks at 90 bpm: keys 21 (D5) and 23 (E5) 1, 4 and 16 steps long, each click on its step.
+tempo 90
+steps 40
+tail 0.5
+track kick
+preset 128 128 0 200 128 0 0 0 128 0 128 200 0 128 100 255 0 0
+param p1 128
+param p2 128
+param decay 0
+note 0 D5 1 100
+param decay 48 3
+note 4 E5 1 100
+param decay 255 11
+note 12 D5 1 100
+expect sound 0 1
+expect silence 30 32

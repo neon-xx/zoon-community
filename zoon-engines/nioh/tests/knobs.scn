@@ -1,0 +1,53 @@
+# nioh: P1 and P2 swept on ringing hits, then every knob at 0, then at 255 (samples reversed, full transients, full
+# crunch, full accent amount, velocity 127), on one hit of each model: BD, SD, LT, RS, CP, CH, OH, crash, ride and the
+# reversed kick.
+tempo 120
+steps 64
+tail 3.0
+track kick
+preset 128 128 0 200 128 0 0 0 128 0 128 200 0 128 100 255 0 0
+sweep p1 0 255 0 14
+sweep p2 255 0 0 14
+note 0 F3 1 100
+note 2 G3 1 100
+note 4 A3 1 100
+note 6 D4 1 100
+note 8 E4 1 100
+note 10 A4 1 100
+note 12 B4 1 100
+param p1 0 16
+param p2 0 16
+param attack 0 16
+param decay 0 16
+param release 0 16
+param sustain 0 16
+note 16 F3 1 100
+note 17 G3 1 100
+note 18 A3 1 100
+note 19 D4 1 100
+note 20 E4 1 100
+note 21 F4 1 100
+note 22 G4 1 100
+note 23 A4 1 100
+note 24 B4 1 100
+note 25 E5 1 100
+param p1 255 32
+param p2 255 32
+param attack 255 32
+param decay 255 32
+param release 255 32
+param sustain 255 32
+note 32 F3 1 127
+note 34 G3 1 127
+note 36 A3 1 127
+note 38 D4 1 127
+note 40 E4 1 127
+note 42 F4 1 127
+note 44 G4 1 127
+note 46 A4 1 127
+note 48 B4 1 127
+note 50 E5 1 127
+expect sound 0 14
+expect sound 16 26
+expect sound 32 52
+expect idle 80

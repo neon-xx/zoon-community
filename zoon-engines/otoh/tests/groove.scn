@@ -1,0 +1,77 @@
+# otoh: an 808 groove on the four drum tracks through the OP-Z's chain (track filter, mixer, sends, FX, master): a
+# long kick with accents and a boom line ringing on, snare and clap, congas, claves and cowbell, hats with the open hat
+# choked, the cymbal on the one, maracas on the offbeats.
+tempo 112
+steps 64
+tail 6.0
+chain on
+track kick
+preset 128 128 0 150 160 0 0 0 128 0 128 200 0 128 100 255 0 0
+note 0 Gb3 1 100
+note 10 F3 1 100
+note 16 F3 1 100
+note 26 F3 1 100
+note 32 Gb3 1 100
+note 42 F3 1 100
+note 48 C5 1 100
+note 54 C5 1 110
+note 58 F3 1 90
+track snare
+preset 128 140 0 150 160 0 0 40 128 0 128 190 0 128 100 255 0 0
+note 8 G3 1 100
+note 24 Ab3 1 100
+note 40 G3 1 100
+note 44 E4 1 100
+note 56 G3 1 100
+note 60 Db5 1 100
+note 62 G3 1 70
+note 63 G3 1 90
+track perc
+preset 128 128 0 140 160 0 30 0 128 0 100 180 0 128 100 255 0 0
+note 6 B5 1 100
+note 7 C6 1 100
+note 14 A5 1 110
+note 22 D6 1 100
+note 30 B5 1 100
+note 38 F4 1 100
+note 46 C6 1 110
+note 47 Db6 1 120
+note 54 D6 1 100
+note 61 C4 1 110
+note 62 B3 1 110
+note 63 A3 1 120
+track sample
+preset 128 128 0 150 160 0 30 50 128 0 156 170 0 128 100 255 0 0
+note 0 G4 1 110
+note 2 B4 1 80
+note 4 E6 1 90
+note 6 B4 1 80
+note 8 B4 1 100
+note 10 B4 1 80
+note 12 E6 1 90
+note 14 A4 1 80
+note 16 B4 1 100
+note 18 B4 1 80
+note 20 E6 1 90
+note 22 B4 1 80
+note 24 B4 1 100
+note 26 B4 1 80
+note 28 E6 1 90
+note 30 A4 1 80
+note 32 B4 1 100
+note 34 B4 1 80
+note 36 E6 1 90
+note 38 B4 1 80
+note 40 B4 1 100
+note 42 B4 1 80
+note 44 E6 1 90
+note 46 A4 1 80
+note 48 B4 1 100
+note 50 B4 1 80
+note 52 E6 1 90
+note 54 B4 1 80
+note 56 B4 1 100
+note 58 B4 1 80
+note 60 E6 1 90
+note 62 A4 1 80
+expect sound 0 64

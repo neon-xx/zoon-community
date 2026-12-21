@@ -1,0 +1,20 @@
+# otoh: long tails, compressed and clean. A low, long kick (P1 0, P2 201, Decay 225) under the compressor at 128 fades
+# into its clean tail with no step and no second bump (its detector at 32 bits; its make-up falls back under the
+# cmp_floor tweak), then the same kick clean; then a conga's long ring compressed. The kick and the congas ring at 32
+# bits, and quiet blocks keep their low bits at the output.
+tempo 120
+steps 136
+tail 1.0
+track kick
+preset 0 201 0 225 128 128 0 0 128 0 128 200 0 128 100 255 0 0
+note 0 F3 1 100
+param release 0 47
+note 48 F3 1 100
+param release 128 95
+param decay 255 95
+param p1 128 95
+note 96 A5 1 100
+expect sound 0 1
+expect sound 48 49
+expect sound 96 97
+expect idle 136

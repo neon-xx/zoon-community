@@ -1,0 +1,65 @@
+# otoh: P1 and P2 swept on ringing hits, then every knob at 0, then at 255 (metal swelling in reversed, full
+# transients, full crunch, full accent amount, velocity 127), on one hit of each model: BD, SD, LT, RS, CP, CB, CY, OH,
+# CH, the boom, the reversed kicks, and the switched LC, CL and MA.
+tempo 120
+steps 96
+tail 3.0
+track kick
+preset 128 128 0 128 128 0 0 0 128 0 128 200 0 128 100 255 0 0
+sweep p1 0 255 0 20
+sweep p2 255 0 0 20
+note 0 F3 1 100
+note 2 G3 1 100
+note 4 A3 1 100
+note 6 D4 1 100
+note 8 E4 1 100
+note 10 F4 1 100
+note 12 G4 1 100
+note 14 A4 1 100
+note 16 B4 1 100
+note 18 C5 1 100
+param p1 0 22
+param p2 0 22
+param attack 0 22
+param decay 0 22
+param release 0 22
+param sustain 0 22
+note 22 F3 1 100
+note 23 G3 1 100
+note 24 A3 1 100
+note 25 D4 1 100
+note 26 E4 1 100
+note 27 F4 1 100
+note 28 G4 1 100
+note 29 A4 1 100
+note 30 B4 1 100
+note 31 C5 1 100
+note 32 D5 1 100
+note 33 E5 1 100
+note 34 A5 1 100
+note 35 D6 1 100
+note 36 E6 1 100
+param p1 255 40
+param p2 255 40
+param attack 255 40
+param decay 255 40
+param release 255 40
+param sustain 255 40
+note 40 F3 1 127
+note 42 G3 1 127
+note 44 A3 1 127
+note 46 D4 1 127
+note 48 E4 1 127
+note 50 F4 1 127
+note 52 G4 1 127
+note 54 A4 1 127
+note 56 B4 1 127
+note 58 C5 1 127
+note 60 A5 1 127
+note 62 D6 1 127
+note 64 E6 1 127
+note 66 D5 1 127
+expect sound 0 20
+expect sound 22 37
+expect sound 40 66
+expect idle 140

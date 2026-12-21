@@ -1,0 +1,68 @@
+# otoh: the toms and congas (page 0 A3 LT, Bb3 LT accented, B3 MT, C4 HT, Db4 HT accented; page +1 the same keys an
+# octave pair up play LC, MC, HC), at the 808's settings, then P1, P2 and Decay at 0 and at 255 with Sustain (ACCENT) at
+# 0 and 255, a velocity accent, and P1 swept across a ringing tom and conga (TUNING live).
+tempo 120
+steps 136
+tail 4.0
+track kick
+preset 128 128 0 128 128 0 0 0 128 0 128 200 0 128 100 255 0 0
+note 0 A3 1 100
+note 2 Bb3 1 100
+note 4 B3 1 100
+note 6 C4 1 100
+note 8 Db4 1 100
+note 10 A5 1 100
+note 12 Bb5 1 100
+note 14 B5 1 100
+note 16 C6 1 100
+note 18 Db6 1 100
+param p1 0 24
+param p2 0 24
+param decay 0 24
+param sustain 0 24
+note 24 A3 1 100
+note 26 Bb3 1 100
+note 28 B3 1 127
+note 30 C4 1 100
+note 32 A5 1 100
+note 34 B5 1 127
+note 36 C6 1 100
+note 38 Db6 1 100
+param p1 255 44
+param p2 255 44
+param decay 255 44
+param sustain 255 44
+note 44 A3 1 100
+note 52 Bb3 1 100
+note 60 B3 1 127
+note 68 Db4 1 100
+note 76 A5 1 100
+note 84 Bb5 1 100
+note 92 B5 1 127
+note 100 Db6 1 100
+param p1 128 108
+param p2 128 108
+param decay 128 108
+note 108 Bb3 1 100
+note 110 Db6 1 100
+sweep p1 0 255 108 124
+note 124 B3 1 60
+note 126 C6 1 20
+expect sound 0 1
+expect sound 2 3
+expect sound 4 5
+expect sound 6 7
+expect sound 8 9
+expect sound 10 11
+expect sound 12 13
+expect sound 14 15
+expect sound 16 17
+expect sound 18 19
+expect sound 24 25
+expect sound 32 33
+expect sound 36 37
+expect sound 44 46
+expect sound 76 78
+expect sound 100 102
+expect sound 108 124
+expect idle 180

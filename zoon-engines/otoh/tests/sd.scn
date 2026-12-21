@@ -1,0 +1,67 @@
+# otoh: the snare (G3, its full accent Ab3) at the dials' extremes and marks: P1 (tune: -1 octave, the late 808 at
+# noon, the early one at 192, +1 octave), P2 (TONE) and Decay (SNAPPY) at 0 and 255, swept on ringing hits, velocity
+# accents, Sustain (the accent amount) at 0 and 255, a bend on a ringing hit, fast retriggers; each hit ends by itself.
+# Level 160: a full accent at SNAPPY 10 peaks 5 dB over the accented kick, as the 808's does (-5 dBFS at level 200).
+tempo 120
+steps 64
+tail 1.5
+track kick
+preset 128 128 0 128 128 0 0 0 128 0 128 160 0 128 100 255 0 0
+note 0 G3 1 100
+note 2 Ab3 1 100
+param p1 0 4
+param p2 0 4
+param decay 0 4
+note 4 G3 1 100
+note 5 Ab3 1 100
+param p1 255 6
+param p2 255 6
+param decay 255 6
+note 6 G3 1 127
+note 7 Ab3 1 100
+param p1 192 8
+param p2 128 8
+param decay 128 8
+note 8 G3 1 100
+note 9 Ab3 1 100
+sweep p1 0 255 10 14
+sweep p2 255 0 10 14
+sweep decay 0 255 10 14
+note 10 G3 1 120
+note 12 Ab3 1 100
+param sustain 0 16
+note 16 Ab3 1 100
+note 17 G3 1 127
+param sustain 255 18
+note 18 G3 1 20
+note 19 G3 1 110
+bend 20 200
+note 20 Ab3 1 100
+bend 21 -200
+bend 22 0
+note 24 G3 1 100
+note 24.25 G3 1 100
+note 24.5 Ab3 1 127
+note 24.75 G3 1 100
+note 25 Ab3 1 127
+param p1 255 28
+param p2 255 28
+param decay 255 28
+param sustain 255 28
+note 28 Ab3 1 127
+param p1 0 32
+param p2 0 32
+param decay 0 32
+note 32 Ab3 1 127
+note 34 G3 1 100
+expect sound 0 1
+expect sound 2 3
+expect sound 4 5
+expect sound 6 7
+expect sound 8 9
+expect sound 10 11
+expect sound 16 17
+expect sound 20 21
+expect sound 28 29
+expect sound 32 33
+expect idle 60

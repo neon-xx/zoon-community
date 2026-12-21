@@ -1,0 +1,26 @@
+# nioh: compressed tails to their end (Release 128, Decay 255) after the same hits clean: BD, LT, MT, OH, crash, the
+# pitched kick and SD. The compressor's detector is 32-bit and its make-up falls back under the cmp_floor tweak
+# (-60 dB): each tail's gain falls smoothly to the clean one, never back up (no second bump at the end of a tail).
+tempo 120
+steps 448
+tail 0.5
+track kick
+preset 128 128 0 255 128 0 0 0 128 0 128 200 0 128 100 255 0 0
+note 0 F3 1 100
+note 32 A3 1 100
+note 64 B3 1 100
+note 96 G4 1 100
+note 128 A4 1 100
+note 160 C5 1 100
+note 192 G3 1 100
+param release 128 223
+note 224 F3 1 100
+note 256 A3 1 100
+note 288 B3 1 100
+note 320 G4 1 100
+note 352 A4 1 100
+note 384 C5 1 100
+note 416 G3 1 100
+expect sound 224 225
+expect sound 384 385
+expect voice_peak_below -6

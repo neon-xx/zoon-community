@@ -1,0 +1,80 @@
+# otoh: the cowbell, cymbal and hats (F4, G4, A4, B4; their accents Gb4, Ab4, Bb4, D5). At noon; P1, P2 and Decay
+# at 0 and 255 and swept on ringing hits; Sustain (ACCENT) 0 and 255; the attack's upper half (the reversed swells,
+# short and long); the loop mode holding a tail; a closed hat choking an open one; a bend.
+tempo 120
+steps 224
+tail 11.0
+track kick
+preset 128 128 0 128 128 0 0 0 128 0 128 200 0 128 100 255 0 0
+note 0 F4 1 100
+note 4 Gb4 1 100
+note 8 G4 1 100
+note 16 Ab4 1 100
+note 24 A4 1 100
+note 28 Bb4 1 100
+note 32 B4 1 100
+note 34 D5 1 100
+expect sound 0 2
+expect sound 8 12
+expect sound 24 26
+expect sound 32 33
+param p1 0 40
+param p2 0 40
+param decay 0 40
+note 40 F4 1 100
+note 42 G4 1 100
+note 44 A4 1 100
+note 46 B4 1 100
+note 48 Gb4 1 127
+note 50 Ab4 1 127
+param p1 255 56
+param p2 255 56
+param decay 255 56
+param sustain 0 56
+note 56 F4 1 100
+note 58 Bb4 1 100
+note 60 B4 1 100
+note 62 D5 1 100
+note 64 Ab4 1 100
+param sustain 255 72
+param decay 128 72
+sweep p1 0 255 72 88
+sweep p2 255 0 72 88
+note 72 G4 1 127
+note 76 A4 1 127
+note 80 F4 1 100
+param p1 128 92
+param p2 128 92
+param attack 140 92
+note 92 F4 1 100
+note 96 G4 1 100
+note 100 A4 1 100
+note 104 B4 1 100
+param attack 255 108
+note 108 F4 1 100
+note 116 G4 1 100
+note 124 Bb4 1 100
+note 132 D5 1 100
+param attack 0 140
+param note_style 224 140
+note 140 G4 12 100
+note 156 A4 8 100
+note 168 F4 6 100
+param note_style 0 180
+param decay 255 180
+note 180 A4 1 100
+note 184 B4 1 100
+bend 188 200
+note 188 G4 1 100
+bend 196 -200
+note 196 A4 1 100
+bend 204 0
+note 204 B4 1 100
+expect sound 40 41
+expect sound 56 57
+expect sound 72 74
+expect sound 92 93
+expect sound 115 118
+expect sound 140 152
+expect sound 156 164
+expect idle 310

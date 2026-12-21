@@ -1,0 +1,60 @@
+# otoh: the kick variants. BD: P1 at 0, noon and 255 (an octave down, the 808, an octave up), TONE 0 and 255, DECAY at
+# 0, the 808's top (204) and beyond (255). The boom (C5): P1 at 0, noon and 255 (-12, 0, +12 semitones), P2's sweep
+# (none, the 808's, deeper), Decay at its top (seconds). Keys 21 (D5, the boom) and 23 (E5, the BD) reversed: 1, 4 and
+# 16 steps, each click on its step; then rolling on the grid in the loop mode, and cut in the gate mode.
+tempo 120
+steps 140
+tail 0.5
+track kick
+preset 128 128 0 128 128 0 0 0 128 0 128 200 0 128 100 255 0 0
+param p1 0 0
+note 0 F3 1 100
+param p1 128 2
+note 2 F3 1 100
+param p1 255 4
+note 4 F3 1 100
+param p1 128 6
+param p2 0 6
+note 6 F3 1 100
+param p2 255 8
+note 8 F3 1 100
+param p2 128 10
+param decay 0 10
+note 10 F3 1 100
+param decay 204 12
+note 12 F3 1 100
+param decay 255 20
+note 20 F3 1 100
+param decay 128 34
+param p1 0 34
+note 34 C5 1 100
+param p1 255 36
+note 36 C5 1 100
+param p1 128 38
+param p2 0 38
+note 38 C5 1 100
+param p2 255 40
+note 40 C5 1 100
+param p2 128 42
+param decay 255 42
+note 42 C5 1 100
+param decay 0 78
+note 80 D5 1 100
+param decay 48 83
+note 84 E5 1 100
+param decay 255 91
+note 92 D5 1 100
+param decay 0 111
+note 112 E5 1 100
+param note_style 200 115
+note 116 D5 8 100
+param note_style 140 127
+param decay 48 127
+note 128 E5 2 100
+expect sound 0 1
+expect sound 42 43
+expect sound 80 81
+expect sound 106 108
+expect silence 110 112
+expect sound 124 125
+expect silence 131 136

@@ -1,0 +1,53 @@
+# otoh: the octave pages: page +1 plays the 808's switched sounds (LC, MC, HC, CL, MA) on the keys of LT, MT, HT, RS
+# and CP, the rest as page 0 (BD, SD, CH); page -1 plays the boom on all 24 keys at their pitch, a chromatic run up
+# from F1; page -2 folds onto -1; page +2 plays the kit humanized (A7: LT, a little off).
+tempo 120
+steps 96
+tail 2.0
+track kick
+preset 128 128 0 128 128 0 0 0 128 0 128 200 0 128 100 255 0 0
+param decay 60
+note 0 A5 1 100
+note 2 Bb5 1 100
+note 4 B5 1 100
+note 6 C6 1 100
+note 8 Db6 1 100
+note 10 D6 1 100
+note 12 Eb6 1 100
+note 14 E6 1 100
+note 16 Db7 1 100
+note 18 F5 1 100
+note 20 G5 1 100
+note 22 B6 1 100
+note 24 F1 1 100
+note 26 Gb1 1 100
+note 28 G1 1 100
+note 30 Ab1 1 100
+note 32 A1 1 100
+note 34 Bb1 1 100
+note 36 B1 1 100
+note 38 C2 1 100
+note 40 Db2 1 100
+note 42 D2 1 100
+note 44 Eb2 1 100
+note 46 E2 1 100
+note 48 F2 1 100
+note 50 Gb2 1 100
+note 52 G2 1 100
+note 54 Ab2 1 100
+note 56 A2 1 100
+note 58 Bb2 1 100
+note 60 B2 1 100
+note 62 C3 1 100
+note 64 Db3 1 100
+note 66 D3 1 100
+note 68 Eb3 1 100
+note 70 E3 1 110
+note 76 A7 1 100
+note 80 C-1 1 100
+note 84 A-1 1 100
+expect sound 0 1
+expect sound 24 25
+expect sound 76 77
+expect sound 84 85
+expect idle 120

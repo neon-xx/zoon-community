@@ -1,0 +1,18 @@
+# nioh: the clap at its own octave, then one and two octave pages up (the kit repeats every 24 keys), P1 at noon then
+# 255. Its filters stop at 7,350 Hz: at octave +2 with P1 up they used to wrap negative and run away (+13 dB, ringing
+# on: v12). Every hit ends by itself within its step span.
+tempo 120
+steps 64
+tail 0.5
+track kick
+preset 128 0 0 255 128 0 0 0 128 0 128 200 0 128 100 255 0 0
+note 0 E4 1 100
+note 8 E6 1 100
+note 16 E8 1 100
+param p1 255 24
+note 32 E4 1 100
+note 40 E6 1 100
+note 48 E8 1 100
+expect sound 48 50
+expect idle 56
+expect voice_peak_below -7

@@ -1,0 +1,44 @@
+# otoh: retriggers: an open hat in 32nds, a cymbal and a cowbell struck again while ringing, the same swelling in
+# reversed (Attack 255), a tom on every 16th; then the mono play mode (note style 96), each hit on the track cutting the
+# one before.
+tempo 120
+steps 64
+tail 3.0
+track kick
+allow host
+preset 128 128 0 128 128 0 0 0 128 0 128 200 0 128 100 255 0 0
+note 0.0 A4 1 90
+note 0.5 A4 1 91
+note 1.0 A4 1 92
+note 1.5 A4 1 93
+note 2.0 A4 1 94
+note 2.5 A4 1 95
+note 3.0 A4 1 96
+note 3.5 A4 1 97
+note 6 G4 1 110
+note 7 G4 1 100
+note 8 F4 1 100
+note 8.5 F4 1 100
+param attack 255 10
+note 10 G4 1 100
+note 11 G4 1 100
+note 12 A4 1 100
+note 12.5 A4 1 100
+param attack 0 14
+note 16 A3 1 100
+note 17 A3 1 100
+note 18 A3 1 100
+note 19 A3 1 100
+note 20 A3 1 100
+note 21 A3 1 100
+param note_style 96 24
+note 24 G4 1 100
+note 25 F3 1 100
+note 26 A4 1 100
+note 27 G3 1 100
+note 28 B4 1 100
+note 30 A3 1 100
+note 30.5 A3 1 100
+note 31 E4 1 100
+expect sound 0 32
+expect idle 60

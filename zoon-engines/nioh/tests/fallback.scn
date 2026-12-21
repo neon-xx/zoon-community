@@ -1,0 +1,36 @@
+# nioh: what a drum track plays when the plug's preset isn't loaded (after an OP-Z restart, unless the presets were
+# baked into its user presets): the OS's fallback bytes for drum tracks, P1 127, P2 0, attack 0, decay 0, sustain 255
+# (the 909's full accent on accented hits), release 0 (clean). A kick on every beat with accented steps and fast
+# retriggers on its own ring (the OS's steals), then the kit's keys once each, plain and accented.
+tempo 120
+steps 48
+tail 2.0
+track kick
+preset 127 0 0 0 255 0 0 0 127 0 127 128 0 128 100 255 0 0
+note 0 F3 1 100
+note 4 F3 1 127
+note 8 F3 1 100
+note 12 Gb3 1 100
+note 14 F3 0.5 100
+note 14.5 F3 0.5 100
+note 15 F3 0.5 120
+note 15.5 F3 0.5 127
+note 20 G3 1 100
+note 22 Ab3 1 100
+note 24 A3 1 100
+note 26 D4 1 100
+note 28 Eb4 1 100
+note 30 E4 1 100
+note 32 Db5 1 100
+note 34 F4 1 100
+note 36 G4 1 100
+note 38 A4 1 100
+note 40 B4 1 100
+note 42 C5 1 100
+note 44 D5 1 100
+note 46 E5 1 100
+expect sound 0 1
+expect sound 4 5
+expect sound 20 21
+expect sound 46 48
+expect voice_peak_below -6

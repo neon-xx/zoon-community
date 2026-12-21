@@ -1,0 +1,26 @@
+# otoh: re-hits. A long BD hit again on its ringing tail (the same key: the OS's steal, then each hit from rest: its
+# own level), an accent on the fourth; then a BD under a ringing boom (another key, another voice: the older one
+# follows the newer's pitch); then the boom on the boom page, two notes a fifth apart overlapping and gliding into each
+# other.
+tempo 120
+steps 64
+tail 3.0
+track kick
+preset 128 128 0 204 128 0 0 0 128 0 128 200 0 128 100 255 0 0
+note 0 F3 1 100
+note 2 F3 1 100
+note 4 F3 1 100
+note 6 Gb3 1 100
+param decay 100 12
+note 12 C5 1 100
+note 14 F3 1 100
+note 16 F3 1 100
+param decay 140 24
+note 24 C2 1 100
+note 28 G2 1 100
+note 30 C2 1 100
+note 34 Eb2 1 120
+expect sound 0 8
+expect sound 12 18
+expect sound 24 36
+expect idle 100

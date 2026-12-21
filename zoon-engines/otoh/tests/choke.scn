@@ -1,0 +1,21 @@
+# otoh: a closed hat (B4, and its accent, Eb5) cuts the open hat ringing on its track over the 808's 47 ms, not one on
+# another track; the open hat's accent (Bb4) is cut too.
+tempo 120
+steps 40
+tail 1.5
+track kick
+preset 128 128 0 200 128 0 0 0 128 0 128 200 0 128 100 255 0 0
+note 0 A4 1 110
+note 1 B4 1 110
+expect idle 4
+note 8 A4 1 110
+note 9 Eb5 1 110
+expect idle 18
+note 20 Bb4 1 110
+note 21 B4 1 110
+expect idle 24
+note 30 A4 1 110
+track snare
+preset 128 128 0 200 128 0 0 0 128 0 128 200 0 128 100 255 0 0
+note 31 B4 1 110
+expect busy 33

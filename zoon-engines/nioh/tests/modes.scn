@@ -1,0 +1,25 @@
+# nioh: the drum play modes (the note style byte: 0 retrig, 64 mono, 128 gate, 192 loop). Gate: each hit ends at its
+# note-off (a kick at a long decay held 1 step, then 2; an open hat 1 step; a crash 4). Loop: a held tom rolls at its
+# own length; a held open hat and crash hold their tails, then decay from the note-off; released early, as one-shots.
+tempo 120
+steps 96
+tail 3.0
+track kick
+allow host
+preset 128 128 0 255 128 0 0 0 128 0 128 200 0 128 100 255 0 0
+param note_style 160 0
+note 0 F3 1 100
+note 4 F3 2 100
+note 8 G4 1 100
+note 12 A4 4 100
+param note_style 224 24
+note 24 A3 12 100
+note 40 G4 8 100
+note 56 A4 12 100
+note 72 E4 8 100
+note 84 A3 1 100
+expect sound 0 2
+expect sound 24 36
+expect sound 40 50
+expect sound 56 70
+expect idle 100

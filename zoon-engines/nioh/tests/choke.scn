@@ -1,0 +1,17 @@
+# nioh: a closed hat (F4, and its accent, Gb4) cuts the open hat ringing on its track, not one on another track.
+tempo 120
+steps 32
+tail 1.5
+track kick
+preset 128 128 0 200 128 0 0 0 128 0 128 200 0 128 100 255 0 0
+note 0 G4 1 110
+note 1 F4 1 110
+expect idle 4
+note 8 G4 1 110
+note 9 Gb4 1 110
+expect idle 18
+note 24 G4 1 110
+track snare
+preset 128 128 0 200 128 0 0 0 128 0 128 200 0 128 100 255 0 0
+note 25 F4 1 110
+expect busy 27

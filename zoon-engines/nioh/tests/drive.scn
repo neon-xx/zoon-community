@@ -1,0 +1,51 @@
+# nioh: Release's two halves on BD, SD, LT, CP, CH and crash: 0 clean, 64 and 128 the compressor (punch, then
+# raised tails), 129 the warm drive's start, 192 and 255 into the crunch; the loudness held by the make-up.
+tempo 120
+steps 144
+tail 2.5
+track kick
+preset 128 128 0 200 128 0 0 0 128 0 128 200 0 128 100 255 0 0
+param release 0 0
+note 0 F3 1 100
+note 4 G3 1 100
+note 8 A3 1 100
+note 12 E4 1 100
+note 16 F4 1 100
+note 20 A4 1 100
+param release 64 24
+note 24 F3 1 100
+note 28 G3 1 100
+note 32 A3 1 100
+note 36 E4 1 100
+note 40 F4 1 100
+note 44 A4 1 100
+param release 128 48
+note 48 F3 1 100
+note 52 G3 1 100
+note 56 A3 1 100
+note 60 E4 1 100
+note 64 F4 1 100
+note 68 A4 1 100
+param release 129 72
+note 72 F3 1 100
+note 76 G3 1 100
+note 80 A3 1 100
+note 84 E4 1 100
+note 88 F4 1 100
+note 92 A4 1 100
+param release 192 96
+note 96 F3 1 100
+note 100 G3 1 100
+note 104 A3 1 100
+note 108 E4 1 100
+note 112 F4 1 100
+note 116 A4 1 100
+param release 255 120
+note 120 F3 1 100
+note 124 G3 1 100
+note 128 A3 1 100
+note 132 E4 1 100
+note 136 F4 1 100
+note 140 A4 1 100
+expect sound 0 144
+expect idle 164

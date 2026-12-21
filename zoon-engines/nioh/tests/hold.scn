@@ -1,0 +1,16 @@
+# nioh: the cymbals held in the loop play mode. The open hat, crash and ride loop their tails at a steady level while
+# held (no dip at each crossfade), then decay from the note-off; the closed hat, stored whole, holds its quiet end.
+tempo 120
+steps 80
+tail 1.0
+track kick
+allow host
+preset 128 128 0 255 128 0 0 0 128 0 128 200 0 128 100 255 0 0
+param note_style 224 0
+note 0 F4 8 100
+note 16 G4 16 100
+note 40 A4 16 100
+note 64 B4 16 100
+expect sound 16 34
+expect sound 40 58
+expect sound 64 82

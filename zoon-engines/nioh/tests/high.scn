@@ -1,0 +1,22 @@
+# nioh: the hats and cymbals at the top of their range: P1 at 255 (+6 semitones), then an octave press up (G6, A6, B6,
+# F6: OH, crash, ride and CH an octave up), where the playback rate stops at 1.125 of the OP-Z's (the hats +9.1
+# semitones over their own pitch, the cymbals +11.7), and the drive full on the last pass.
+tempo 120
+steps 48
+tail 2.0
+track kick
+preset 255 128 0 200 128 0 0 0 128 0 128 200 0 128 100 255 0 0
+note 0 G4 1 100
+note 4 A4 1 100
+note 8 G6 1 100
+note 12 A6 1 100
+note 16 B6 1 100
+note 20 F6 1 100
+param release 255 23
+note 24 G6 1 100
+note 28 A6 1 100
+note 32 B6 1 100
+note 36 F6 1 100
+expect sound 8 9
+expect sound 36 37
+expect voice_peak_below -6

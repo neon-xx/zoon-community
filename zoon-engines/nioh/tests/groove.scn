@@ -1,0 +1,82 @@
+# nioh: a 909 groove on the four drum tracks through the OP-Z's chain (track filter, mixer, sends, FX, master):
+# kick with accents, snare and clap with a roll, toms and rim, hats with the open hat choked, a crash on the one.
+tempo 126
+steps 64
+tail 2.5
+chain on
+track kick
+preset 128 128 0 160 160 0 0 0 128 0 128 200 0 128 100 255 0 0
+note 0 Gb3 1 100
+note 4 F3 1 100
+note 8 F3 1 100
+note 12 F3 1 100
+note 16 Gb3 1 100
+note 20 F3 1 100
+note 24 F3 1 100
+note 28 F3 1 100
+note 30 F3 1 90
+note 32 Gb3 1 100
+note 36 F3 1 100
+note 40 F3 1 100
+note 44 F3 1 100
+note 48 Gb3 1 100
+note 52 F3 1 100
+note 56 F3 1 100
+note 60 F3 1 100
+track snare
+preset 128 150 0 140 160 0 0 40 128 0 128 190 0 128 100 255 0 0
+note 4 G3 1 100
+note 12 Ab3 1 100
+note 20 G3 1 100
+note 28 E4 1 100
+note 36 G3 1 100
+note 44 Ab3 1 100
+note 52 G3 1 100
+note 56 G3 1 60
+note 57 G3 1 70
+note 58 G3 1 85
+note 59 G3 1 100
+note 60 Db5 1 100
+track perc
+preset 128 128 0 160 160 0 30 0 128 0 100 180 0 128 100 255 0 0
+note 14 D4 1 100
+note 30 D4 1 100
+note 46 Eb4 1 100
+note 61 C4 1 110
+note 62 B3 1 110
+note 63 A3 1 120
+track sample
+preset 128 128 0 150 160 0 30 50 128 0 156 170 0 128 100 255 0 0
+note 0 A4 1 110
+note 2 F4 1 80
+note 4 F4 1 100
+note 6 G4 1 100
+note 8 F4 1 80
+note 10 F4 1 100
+note 12 F4 1 80
+note 14 G4 1 100
+note 16 F4 1 80
+note 18 F4 1 100
+note 20 F4 1 80
+note 22 C5 1 100
+note 24 F4 1 80
+note 26 F4 1 100
+note 28 F4 1 80
+note 30 G4 1 100
+note 32 B4 1 100
+note 34 F4 1 100
+note 36 F4 1 80
+note 38 G4 1 100
+note 40 F4 1 80
+note 42 F4 1 100
+note 44 F4 1 80
+note 46 G4 1 100
+note 48 Eb5 1 100
+note 50 F4 1 100
+note 52 F4 1 80
+note 54 C5 1 100
+note 56 F4 1 80
+note 58 F4 1 100
+note 60 F4 1 80
+note 62 G4 1 100
+expect sound 0 64

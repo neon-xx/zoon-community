@@ -1,0 +1,29 @@
+# otoh: more hits than voices on one track: a kick roll in 32nds, overlapping cymbals, a tom fill, fast claps and rim
+# shots, each new hit stealing a voice.
+tempo 140
+steps 24
+tail 3.5
+track kick
+preset 128 128 0 128 128 0 0 0 128 0 128 200 0 128 100 255 0 0
+note 0 F3 1 100
+note 0.5 F3 1 100
+note 1 F3 1 110
+note 1.5 F3 1 120
+note 2 Gb3 1 100
+note 4 G4 1 120
+note 4.5 G4 1 100
+note 5 Ab4 1 100
+note 5.5 A4 1 100
+note 8 C4 1 120
+note 8.5 C4 1 100
+note 9 B3 1 110
+note 9.5 B3 1 100
+note 10 A3 1 120
+note 10.5 A3 1 100
+note 12 E4 1 100
+note 12.25 E4 1 100
+note 12.5 D4 1 100
+note 12.75 Db5 1 120
+note 13 D4 1 100
+expect sound 0 14
+expect idle 48

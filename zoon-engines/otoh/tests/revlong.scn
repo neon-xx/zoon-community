@@ -1,0 +1,21 @@
+# otoh: long reversed kicks (D5 the boom, E5 the BD) in the gate mode, each released before its click: only their swell
+# sounds. A 16-step one at 120 bpm passes 1.49 s of forward samples (0.74 s at P1 255), where the attack's position
+# once wrapped and added the whole kick's attack into the swell (v15: a click 30 dB over it); a 12-step one from its
+# first block.
+tempo 120
+steps 72
+tail 0.5
+track kick
+preset 128 128 0 255 128 0 0 0 128 0 128 200 0 128 100 160 0 0
+param note_style 160
+note 0 D5 12 100
+note 16 E5 12 100
+param p1 255 31
+note 32 D5 12 100
+param p1 128 47
+param decay 192 47
+note 48 D5 11 100
+note 60 E5 11 100
+expect sound 0 12
+expect sound 32 44
+expect peak_below -20
