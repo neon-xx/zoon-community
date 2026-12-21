@@ -1,5 +1,5 @@
 # brute: the filter knob swept on its own ladder (P2's pluck off, then full), the resonance up to self-oscillation,
-# at the 101 row and the gnarly row; extremes.
+# at the pluck row and the gnarly row; extremes.
 tempo 120
 steps 32
 tail 1.0

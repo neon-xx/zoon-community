@@ -28,7 +28,7 @@
  {
   "slot": 0,
   "index": 1,
-  "name": "101 pluck",
+  "name": "snap pluck",
   "default_octave": -1,
   "values": [
    80,
@@ -54,7 +54,7 @@
  {
   "slot": 0,
   "index": 2,
-  "name": "moog thick",
+  "name": "thick stack",
   "default_octave": -1,
   "values": [
    165,

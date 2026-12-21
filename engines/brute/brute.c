@@ -1,15 +1,15 @@
 /*
- * brute — a mono bass in the spirit of the SH-101 and the Moog: three band-limited saws and a square sub through a
- * 4-pole ladder with its own pluck envelope, then drive. For the OP-Z's bass track (mono there), also the lead, arp
- * and chord tracks.
+ * brute — a bass synth: three band-limited saws and a square sub through a
+ * 4-pole ladder with its own pluck envelope, then drive. Mono on the OP-Z's bass track (the OS forces it), poly on the
+ * lead, arp and chord tracks.
  *
  *   P1  character   one sweep through nine rows, linear between (every row at the loudness of the others), each
  *                   its oscillators, its pluck's time and its drive:
  *                   0     smooth:  saw + sub, clean
- *                   64    101:     saw + sub, a quick pluck (150 ms), a little drive
- *                   96    101 edge: the pluck in 120 ms
+ *                   64    pluck:   saw + sub, a quick pluck (150 ms), a little drive
+ *                   96    pluck edge: the pluck in 120 ms
  *                   128   thick:   two more saws +-6 cents fade in, the sub down
- *                   160   Moog:    three saws +-10 cents, a slower pluck (260 ms)
+ *                   160   wide:    three saws +-10 cents, a slower pluck (260 ms)
  *                   192   edge:    +-14 cents, the pluck in 150 ms, driven harder
  *                   224.. gnarly:  +-20 .. 28 cents, the sub back up, the pluck in 110 .. 90 ms, the drive into
  *                                  grit and fuzz (the ladder's input up to 8 x into its own soft clip, its output
@@ -24,7 +24,7 @@
  *                   resonance fills; a high-pass in the feedback was tried: it weakens the resonance as much as it
  *                   saves the lows)
  *   ADSR            the host's, on the amplitude. The pluck restarts on each note-on, not on legato notes: slides keep
- *                   the ladder where it was, as a 101's envelope with legato.
+ *                   the ladder where it was, as a classic mono synth's envelope does with legato.
  *
  * The pluck: the ladder's cutoff is the filter knob's, plus 2^(depth x p), p falling exponentially from 1 at the
  * note-on by the row's time, its depth P2 x velocity (0.55 .. 1: an accent). Each note starts from rest with its saws

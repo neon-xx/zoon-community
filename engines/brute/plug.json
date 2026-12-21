@@ -1,7 +1,7 @@
 {
   "name": "brute",
   "kind": "synth",
-  "summary": "Mono bass after the SH-101 and the Moog: saws and a sub through a plucked ladder, smooth to gnarly, with drive.",
+  "summary": "Bass synth: saws and a sub through a plucked ladder, smooth to gnarly, with drive. Mono on the bass track, poly elsewhere.",
   "memoryslot": 67,
   "cflags": [
     "-mspecld-anomaly",
@@ -22,7 +22,7 @@
   "presets": "presets.json",
   "doc": {
     "type": "plucked ladder bass",
-    "p1": { "text": "Sweeps the character: a clean round sub, a plucky 101, a thick Moog of three saws, then driven squelch.", "zones": [{ "to": 63, "name": "smooth" }, { "to": 127, "name": "101" }, { "to": 159, "name": "thick" }, { "to": 223, "name": "Moog" }, { "to": 255, "name": "gnarly" }] },
+    "p1": { "text": "Sweeps the character: a clean round sub, a snappy pluck, a thick wide stack of three saws, then driven squelch.", "zones": [{ "to": 63, "name": "smooth" }, { "to": 127, "name": "pluck" }, { "to": 159, "name": "thick" }, { "to": 223, "name": "wide" }, { "to": 255, "name": "gnarly" }] },
     "p2": { "text": "Filter envelope depth: how far each note plucks the ladder open, harder with velocity." },
     "knobs": { "filter": { "text": "Cutoff of brute's own 24 dB ladder, following the keys by half." }, "resonance": { "text": "The ladder's resonance: its top fifth self-oscillates." } },
     "keys": false
