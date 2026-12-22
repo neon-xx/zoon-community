@@ -36,6 +36,12 @@
  * one, the three saws beat at three rates of equal strength that never line up, and the random phases start each
  * note's movement elsewhere.
  *
+ * Fixed spacings in cents still pulse at a rate that doubles with the octave, plain to hear where the drive locks the
+ * overtones' beating together. So from P1 192 to 224 (version 7) they give way to random ones: each side saw 1/4 .. 1 x the
+ * row's spacing from the main saw, drawn at the note and wandering while it lasts, the most narrowed by 2^(-1/2) an octave
+ * above C2. The main saw and the sub never move. Over a rising scale at P1 240 the swells' rate follows the pitch at
+ * r 0.38 (version 6: 0.92), the overtones' pitch centre 0 cents (3 sharp) and their spread 8 (16).
+ *
  * The voice: lucina's PolyBLEP oscillators (wraps found per block, the sub's edges on the main saw's wraps) and her
  * ladder (four one-poles, the averaged fourth stage fed back through x - x |x| / 2, the resonance from its measured
  * self-oscillation table, the output averaged: a zero at Nyquist). The drive's input gain rides in the oscillators'
@@ -55,8 +61,8 @@
  * resonance 160 -30 .. -41 to -40 .. -50. The input's quarter sample of delay is in the ladder's loop: k_kmax allows
  * for it, and at the top cutoffs the self-oscillation sings up to 2 semitones lower than version 5's.
  *
- * CPU (`opz cycles`): 137 cycles per sample per voice on average across the cases, worst mean 148, worst block 154
- * (budget: target 150, sustained 167, one block 188); version 5: 124, 135, 142. The ladder, the shelf and the clipper are
+ * CPU (`opz cycles`): 140 cycles per sample per voice on average across the cases, worst mean 151, worst block 158
+ * (budget: target 150, sustained 167, one block 188); version 6: 137, 148, 154; version 5: 124, 135, 142. The ladder, the shelf and the clipper are
  * three loops, each with its states in registers; the shapers' two points and the output's two sides go through both
  * multipliers at once. The envelope is stepped per 8 samples.
  *
@@ -79,6 +85,7 @@
 #define W_LOG2E   86214u                /* 2 pi 25 / 44100 x log2 e, Q24 */
 #define TOP_FADE  194783000u            /* 2 kHz: the detuned saws and the sub start fading */
 #define TOP_GONE  292174000u            /* 3 kHz: gone, the main saw alone (a bass's top: two edges a period cost) */
+#define WANDER_P1 49344                 /* P1 192, 0..65535: the detune's wander fades in from here */
 #define OUT_GAIN  29810                 /* the loudness, Q15 (the rows at the filter and P2 centred: -24 LUFS) */
 
 /* P1's rows (computed by tables.py): the main saw's, the sub's and each detuned saw's gains (Q15 of full scale, every
@@ -103,7 +110,9 @@ static const int16_t k_kmax[9] = { 19661, 19372, 19743, 20145, 19611, 19029, 174
 
 typedef struct State {
     uint32_t ph[3];             /* the saws: the main, +detune, -detune */
-    uint32_t seed;              /* the side saws' start phases, a new pair each note */
+    uint32_t seed, seedw;       /* the side saws' start phases, new ones each note; their wander's draws */
+    fract32 dw[2], dt[2];       /* the wander of the side saws' spacings, +-1/2, and where it is heading */
+    int32_t dn;                 /* blocks until it heads elsewhere */
     int32_t sub;                /* 1 high, -1 low */
     fract32 x0, y[4], g;        /* the ladder: its feedback, stages, coefficient at the last block's end */
     fract32 lo;                 /* the bass shelf's low-pass memory */
@@ -542,6 +551,10 @@ void render(fract32 *out, uint32_t pitch, int32_t pitchSlope, void *state, const
         s->ph[0] = 0;
         s->ph[1] = (uint32_t)opz_noise(&s->seed);
         s->ph[2] = (uint32_t)opz_noise(&s->seed);
+        s->seedw = s->seed ^ 0x5bd1e995u;
+        s->dw[0] = opz_noise(&s->seedw) >> 1;
+        s->dw[1] = opz_noise(&s->seedw) >> 1;
+        s->dn = 0;
         s->sub = 1;
         s->pl = OPZ_ONE;
     }
@@ -595,8 +608,23 @@ void render(fract32 *out, uint32_t pitch, int32_t pitchSlope, void *state, const
     uint32_t dt = (uint32_t)opz_mul_q31((int32_t)inc, cent << 16);
     d.inc[0] = inc;
     /* uneven: 1.23 up, 0.77 down, their ratio near the golden one: three beat rates that never fall into one pulse */
-    d.inc[1] = inc + dt + (dt >> 2) - (dt >> 6);
-    d.inc[2] = inc - dt + (dt >> 2) - (dt >> 6);
+    int32_t up = (int32_t)(dt + (dt >> 2) - (dt >> 6)), dn = (int32_t)(dt - (dt >> 2) + (dt >> 6));
+    /* the wander, from P1 192 (none) to 224 (all): each spacing 1/4 .. 1 x the row's, never wider, drawn at the note, then
+     * heading for a new draw every 0.2 .. 0.6 s (a one-pole of 0.19 s) */
+    if (--s->dn < 0) {
+        s->dt[0] = opz_noise(&s->seedw) >> 1;
+        s->dt[1] = opz_noise(&s->seedw) >> 1;
+        s->dn = 138 + (int32_t)((uint32_t)opz_noise(&s->seedw) >> 24);
+    }
+    int32_t wa = clampi(((int32_t)u1 - WANDER_P1) << 2, 0, 32767) << 16;
+    for (int k = 0; k < 2; k++) s->dw[k] += (s->dt[k] - s->dw[k]) >> 7;
+    /* the widest: the row's spacing, narrowed by half an octave's worth per octave above C2 (x 2^-(octaves / 2)) */
+    int32_t ko = clampi(log2_q16(inc) - (OCT_C4 - 131072), 0, 262144);
+    int32_t wide = opz_mul_q31((int32_t)dt, (int32_t)((exp2_q16(-(ko >> 1)) << 15) - 1));
+    up += opz_mul_q31(((wide * 5) >> 3) + opz_mul_q31((wide * 3) >> 2, s->dw[0]) - up, wa);
+    dn += opz_mul_q31(((wide * 5) >> 3) + opz_mul_q31((wide * 3) >> 2, s->dw[1]) - dn, wa);
+    d.inc[1] = inc + (uint32_t)up;
+    d.inc[2] = inc - (uint32_t)dn;
     for (int k = 0; k < 3; k++) d.v[k] = s->ph[k] ^ 0x80000000u;
     a1 = (a1 * m) >> 15;                                    /* the drive / 8 in the gains: under 8000 */
     ad = (ad * m) >> 15;

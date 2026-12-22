@@ -7,10 +7,10 @@
     "-mspecld-anomaly",
     "-mcsync-anomaly"
   ],
-  "engine_version": 6,
+  "engine_version": 7,
   "plug": {
     "id": 62503,
-    "version": 6,
+    "version": 7,
     "name": "brute",
     "trackmask": 240,
     "flags": 4,

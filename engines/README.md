@@ -13,7 +13,7 @@ CPU: `opz cycles`, in cycles per sample (per voice for synths and drums). The br
 | Engine | Kind | Status | CPU |
 |---|---|---|---|
 | `alias` | synth | released | 92–118 per voice by wave (pulses 92, 4-bit sine 94, triangle and saw 108, metal 100, noise 107–118), worst block 119 (noise) |
-| `brute` | synth | in development | 137 per voice, top notes 148, worst mean 148, worst block 154 |
+| `brute` | synth | in development | 140 per voice, top notes 151, worst mean 151, worst block 158 |
 
 ## Folder layout
 
