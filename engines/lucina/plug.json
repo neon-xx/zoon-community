@@ -4,10 +4,10 @@
   "summary": "Classic 80s keys for warm chords and bouncing basses, with a slow stereo swirl.",
   "memoryslot": 64,
   "cflags": ["-mspecld-anomaly", "-mcsync-anomaly"],
-  "engine_version": 2,
+  "engine_version": 3,
   "plug": {
     "id": 62501,
-    "version": 2,
+    "version": 3,
     "name": "lucina",
     "trackmask": 240,
     "flags": 4,

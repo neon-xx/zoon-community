@@ -50,14 +50,13 @@
  * Loudness: at level 128 each track's presets sit within 0.6 dB of TE's synths' median (K-weighted, dev/docs/host.md);
  * one voice never passes -7.6 dBFS (level 255, velocity 127, any knobs: a host fuzz of 4 million blocks).
  *
- * CPU (`opz cycles`, measured on version 2's code): 119..121 cycles per sample per voice across P1 and P2, 128 two
- * octaves up, 133 at the top of the keyboard and with 19 voices high up, worst block 143; with the high-pass on (the
- * filter knob past 128, forced with --define LUCINA_FORCE_HP) about 12 more: 133 at P1 and P2's corners, worst mean
- * 145, worst block 155 (budget: target 150, sustained 167, one block 188). The soak's costliest render: 158 (high up,
- * under the high-pass). Version 2 multiplies registers' high halves in place (mulhl, mulhh: one instruction, as
- * gater) and walks the PolyBLEP with a pointer: the same bits as version 1, 8 to 10 cycles less. The PolyBLEP costs a
- * few cycles per wrap, so the pulse and the sub fade out over the saw from 5.5 to 7.8 kHz (only three harmonics are
- * left there), and the DCO is silent past Nyquist.
+ * CPU (`opz cycles`): 113 cycles per sample per voice across P1 and P2, 124 at the top of the keyboard and with 19 voices
+ * high up, worst block 133; with the high-pass on (the filter knob past 128, forced with --define LUCINA_FORCE_HP) worst
+ * mean 135, worst block 145 (budget: target 150, sustained 167, one block 188). Version 2 (120, 131, 141) multiplied
+ * registers' high halves in place (mulhl, mulhh: one instruction, as gater) and walked the PolyBLEP with a pointer.
+ * Version 3 runs the output's left and right, and the gains, on both multipliers at once (LUCINA_NO_ASM: the C they
+ * match). All three render the same bits. The PolyBLEP costs a few cycles per wrap, so the pulse and the sub fade out
+ * over the saw from 5.5 to 7.8 kHz (only three harmonics are left there), and the DCO is silent past Nyquist.
  *
  * Built with -mspecld-anomaly and -mcsync-anomaly (plug.json cflags, dev/docs/engines.md rule 10).
  */
@@ -224,6 +223,35 @@ static inline int32_t clampi(int32_t v, int32_t lo, int32_t hi) { return v < lo 
 
 /* x << n of a signed value, in unsigned arithmetic (defined for negatives). */
 static inline int32_t shl(int32_t x, int n) { return (int32_t)((uint32_t)x << n); }
+
+/* Two 16-bit values in one word (lo in the low half), and both halves added (wrapping). */
+static inline int32_t pack2(int32_t lo, int32_t hi)
+{
+    return (int32_t)(((uint32_t)hi << 16) | ((uint32_t)lo & 0xffff));
+}
+#if defined(__bfin__) && !defined(LUCINA_NO_ASM)
+static inline int32_t add2w(int32_t a, int32_t b)
+{
+    int32_t r;
+    __asm__("%0 = %1 +|+ %2;" : "=d"(r) : "d"(a), "d"(b));
+    return r;
+}
+/* Half values of g (Q15, two in a word) x e, each x 4 and saturated: the two gains at an envelope level. */
+static inline int32_t gains_at(int32_t g, int32_t e)
+{
+    int32_t r;
+    __asm__("R1 = %1.H * %2.L, R0 = %1.L * %2.L;\n\tR0 = R0 << 2 (S);\n\tR1 = R1 << 2 (S);\n\t%0 = PACK(R1.H, R0.H);"
+            : "=d"(r) : "d"(g), "d"(e) : "R0", "R1", "A0", "A1", "ASTAT");
+    return r;
+}
+/* (b - a) / 4, both halves (gains, never negative: the difference fits). */
+static inline int32_t quarter2(int32_t a, int32_t b)
+{
+    int32_t r;
+    __asm__("%0 = %2 -|- %1;\n\t%0 = %0 >>> 2 (V);" : "=&d"(r) : "d"(a), "d"(b) : "ASTAT");
+    return r;
+}
+#endif
 
 /* Per-block helpers kept out of line: each is called a few times per block, inlined they cost the slot's room. */
 __attribute__((noinline)) static uint32_t exp2_q16(int32_t x) { return opz_exp2_q16(x); }
@@ -429,7 +457,7 @@ __attribute__((noinline)) static void out_block(fract32 *out, const fract32 *buf
                                                 const Out *o)
 {
     fract32 gd = s->gd, gw = s->gw, wet = s->wet, dd = o->dd, dw = o->dw;
-    int32_t d = o->d, step_d = o->dd_d, bl = s->blast;
+    int32_t d = o->d, step_d = o->dd_d;
     uint32_t w = s->write;
     int16_t *ring = s->ring;
     for (int grp = 0; grp < OPZ_BLOCK_FRAMES / 4; grp++) {
@@ -441,15 +469,59 @@ __attribute__((noinline)) static void out_block(fract32 *out, const fract32 *buf
         /* the gains x the envelope, from this group's level to the next one's, linear across the 4 samples: the
          * envelope never steps at a quarter of the sample rate */
         int32_t lv = e[grp], ln = e[grp + 1];
+        fract32 *o2 = out + 8 * grp;
+        fract32 w0 = wet + step_w, w1 = w0 + step_w, w2 = w1 + step_w;
+        int32_t sum;
+#if defined(__bfin__) && !defined(LUCINA_NO_ASM)
+        /* the C below in 11 instructions a sample, both sides at once: the same bits. The wet and the packed gains (dry
+         * low, wet high) of the 4 samples first; b[-1] is the sample before (render sets it on the first group) */
+        int32_t gg = pack2(gd >> 16, gw >> 16), ge = gains_at(gg, lv), se = quarter2(ge, gains_at(gg, ln)), k[8];
+        k[0] = w0;
+        k[1] = ge;
+        ge = add2w(ge, se);
+        k[2] = w1;
+        k[3] = ge;
+        ge = add2w(ge, se);
+        k[4] = w2;
+        k[5] = ge;
+        k[6] = now;
+        k[7] = add2w(ge, se);
+        __asm__ volatile(
+            "I0 = %[o];\n\t"
+            "I1 = %[o];\n\t"
+            "I2 = %[k];\n\t"
+            "I3 = %[b];\n\t"
+            "P2 = 4 (X);\n\t"
+            "A0 = 0;\n\t"
+            "R7 = 1 (X);\n\t"
+            "R0 = [I3++];\n\t"
+            "R1 = [I3];\n\t"
+            "LSETUP (1f, 2f) LC1 = P2;\n"
+            "1: R2.L = R0.H + R1.H (NS) || R3 = [I2++] || NOP;\n\t"
+            "R2.L = R2.L >>> 1 || R4 = [I2++] || NOP;\n\t"
+            "A0 += R2.L * R7.L (IS);\n\t"
+            "R5 = R2.L * R4.L || R6 = [I0++] || NOP;\n\t"
+            "R3 = R3.H * R4.H || R4 = [I0++] || NOP;\n\t"
+            "R2 = R5 + R3, R3 = R5 - R3 (S);\n\t"
+            "R2 = R2 << 1 (S) || R0 = [I3++] || NOP;\n\t"
+            "R3 = R3 << 1 (S) || R1 = [I3] || NOP;\n\t"
+            "R6 = R6 + R2 (S);\n\t"
+            "R4 = R4 + R3 (S) || [I1++] = R6 || NOP;\n"
+            "2: [I1++] = R4;\n\t"
+            "R0 = A0.W;\n\t"
+            "[%[k]] = R0;\n\t"
+            :
+            : [o] "a"(o2), [k] "a"(k), [b] "a"(b - 1)
+            : "R0", "R1", "R2", "R3", "R4", "R5", "R6", "R7", "P2", "I0", "I1", "I2", "I3", "A0", "A1", "LC1", "LT1",
+              "LB1", "ASTAT", "memory");
+        sum = k[0];
+#else
         int32_t gde = opz_shl_q31(mulhl(gd, lv), 2) >> 16, gwe = opz_shl_q31(mulhl(gw, lv), 2) >> 16;
         int32_t sde = ((opz_shl_q31(mulhl(gd, ln), 2) >> 16) - gde) >> 2;
         int32_t swe = ((opz_shl_q31(mulhl(gw, ln), 2) >> 16) - gwe) >> 2;
-        fract32 *o2 = out + 8 * grp;
         /* the dry averaged with the sample before (a second zero at Nyquist, for the DCO's aliases) */
         int32_t c0 = b[0] >> 16, c1 = b[1] >> 16, c2 = b[2] >> 16, c3 = b[3] >> 16;
-        int32_t b0 = (c0 + bl) >> 1, b1 = (c1 + c0) >> 1, b2 = (c2 + c1) >> 1, b3 = (c3 + c2) >> 1;
-        bl = c3;
-        fract32 w0 = wet + step_w, w1 = w0 + step_w, w2 = w1 + step_w;
+        int32_t b0 = (c0 + (b[-1] >> 16)) >> 1, b1 = (c1 + c0) >> 1, b2 = (c2 + c1) >> 1, b3 = (c3 + c2) >> 1;
         fract32 dr, wt;
         dr = mul16(b0, gde), wt = mulhl(w0, gwe);
         o2[0] = opz_add_q31(o2[0], opz_shl_q31(opz_add_q31(dr, wt), OUT_SHIFT - 2));
@@ -466,7 +538,9 @@ __attribute__((noinline)) static void out_block(fract32 *out, const fract32 *buf
         dr = mul16(b3, gde), wt = mulhl(now, gwe);
         o2[6] = opz_add_q31(o2[6], opz_shl_q31(opz_add_q31(dr, wt), OUT_SHIFT - 2));
         o2[7] = opz_add_q31(o2[7], opz_shl_q31(opz_sub_q31(dr, wt), OUT_SHIFT - 2));
-        ring[w] = (int16_t)((b0 + b1 + b2 + b3) >> 2);
+        sum = b0 + b1 + b2 + b3;
+#endif
+        ring[w] = (int16_t)(sum >> 2);
         w = (w + 1) & (RING - 1);
         wet = now;
         d += step_d;
@@ -476,7 +550,7 @@ __attribute__((noinline)) static void out_block(fract32 *out, const fract32 *buf
     s->gd = gd;
     s->gw = gw;
     s->wet = wet;
-    s->blast = bl;
+    s->blast = buf[OPZ_BLOCK_FRAMES - 1] >> 16;
     s->write = (uint8_t)w;
 }
 
@@ -664,6 +738,7 @@ void render(fract32 *out, uint32_t pitch, int32_t pitchSlope, void *state, const
         fract32 s4 = opz_mul_q31(opz_mul_q31(step, (OPZ_ONE >> 1) + (coef >> 1)), (OPZ_ONE >> 1) + (c2 >> 1));
         level = env_general(e, level, c4, opz_shl_q31(s4, 2));
     }
+    buf[-1] = shl(s->blast, 16);     /* the last block's last sample, before this one's first */
     out_block(out, buf, e, s, &o);
     OPZ_ADSR_LEVEL(env) = level;
 }
