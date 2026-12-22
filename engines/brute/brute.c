@@ -48,10 +48,17 @@
  * cancelled the saws at each attack). The presets with resonance are 1.5 .. 4.4 dB louder than version 2's: the bass the
  * shelf keeps.
  *
- * CPU (`opz cycles`): 122 cycles per sample per voice, 128 at the top notes, worst mean 132, worst block 138 (budget:
- * target 150, sustained 167, one block 188); version 4: 144, 151, 155, 162. The ladder and what follows it (the shelf, the
- * clipper) are two loops, each with its states in registers: the same bits as version 4's one. The output runs on both
- * multipliers at once, its envelope stepped per 8 samples (59 dB or more under the sound from version 4's per 4).
+ * The shapers run at twice the rate (version 6): at the gnarly rows both flatten their peaks, and at 44.1 kHz the
+ * overtones that makes fold back off pitch. The ladder's input is shaped on the sample and halfway from the last one,
+ * the mean of the two; the clipper's too, through 1 2 1 / 4. Aliasing at P1 255 (A-weighted, one pitch for the three
+ * saws, C1 .. C6): with the filter open -25 .. -34 dB to -36 .. -45, half open -42 .. -52 to -48 .. -58, half open with
+ * resonance 160 -30 .. -41 to -40 .. -50. The input's quarter sample of delay is in the ladder's loop: k_kmax allows
+ * for it, and at the top cutoffs the self-oscillation sings up to 2 semitones lower than version 5's.
+ *
+ * CPU (`opz cycles`): 137 cycles per sample per voice on average across the cases, worst mean 148, worst block 154
+ * (budget: target 150, sustained 167, one block 188); version 5: 124, 135, 142. The ladder, the shelf and the clipper are
+ * three loops, each with its states in registers; the shapers' two points and the output's two sides go through both
+ * multipliers at once. The envelope is stepped per 8 samples.
  *
  * Built with -mspecld-anomaly and -mcsync-anomaly (plug.json cflags, dev/docs/engines.md rule 10).
  *
@@ -90,8 +97,9 @@ static const int16_t k_trim[ROWS] = { 29878, 28869, 26634, 24289, 21909, 19516, 
 /* the drive's level compensation, every 32 x 256 of it (Q15) */
 static const int16_t k_drv[ROWS]  = { 27570, 25144, 22932, 21156, 19074, 9895, 6538, 5827, 5438 };
 
-/* lucina's: the feedback that self-oscillates the ladder at 1.2 x its threshold, by the coefficient (Q15), k / 8 */
-static const int16_t k_kmax[9] = { 19661, 20076, 21205, 22602, 22766, 22345, 19605, 14819, 14819 };
+/* the feedback that self-oscillates the ladder at 1.15 x its threshold, by the coefficient (Q15), k / 8: lucina's x the
+ * thresholds' ratio with and without the two-point input's (3 + z^-1) / 4 in the loop */
+static const int16_t k_kmax[9] = { 19661, 19372, 19743, 20145, 19611, 19029, 17411, 14716, 14716 };
 
 typedef struct State {
     uint32_t ph[3];             /* the saws: the main, +detune, -detune */
@@ -99,6 +107,7 @@ typedef struct State {
     int32_t sub;                /* 1 high, -1 low */
     fract32 x0, y[4], g;        /* the ladder: its feedback, stages, coefficient at the last block's end */
     fract32 lo;                 /* the bass shelf's low-pass memory */
+    fract32 xp, op, sum;        /* the shapers' last inputs, the clipper's part of the next sample */
     fract32 pl;                 /* the pluck, Q31 */
     fract32 amp, track_gain;
     OpzGains gains;
@@ -166,7 +175,7 @@ static inline int32_t pack2(int32_t lo, int32_t hi)
 {
     return (int32_t)(((uint32_t)hi << 16) | ((uint32_t)lo & 0xffff));
 }
-#if defined(__bfin__)
+#if defined(__bfin__) && !defined(BRUTE_NO_ASM)
 static inline fract32 mul_hl(int32_t a, int32_t p)
 {
     fract32 r;
@@ -185,12 +194,6 @@ static inline fract32 mul_ll(int32_t a, int32_t p)
     __asm__("%0 = %1.L * %2.L;" : "=d"(r) : "d"(a), "d"(p));
     return r;
 }
-static inline fract32 mul_lh(int32_t a, int32_t p)
-{
-    fract32 r;
-    __asm__("%0 = %1.L * %2.H;" : "=d"(r) : "d"(a), "d"(p));
-    return r;
-}
 /* the high halves of l and r in one word: l's in the low half */
 static inline int32_t pack_hh(int32_t l, int32_t r)
 {
@@ -205,12 +208,48 @@ static inline int32_t add2(int32_t a, int32_t b)
     __asm__("%0 = %1 +|+ %2 (S);" : "=d"(r) : "d"(a), "d"(b));
     return r;
 }
+/* 1/2 - |z| / 4 of both halves (Q15): z x this is half of z - z |z| / 2, the shapers' curve */
+static inline int32_t curve2(int32_t z)
+{
+    int32_t a;
+    __asm__("%0 = ABS %1 (V);" : "=d"(a) : "d"(z));
+    __asm__("%0 = %1 >>> 2 (V);" : "=d"(a) : "d"(a));
+    __asm__("%0 = %1 -|- %2;" : "=d"(a) : "d"(0x40004000), "d"(a));
+    return a;
+}
+/* the halves multiplied, both at once: the high ones' product + the low ones' */
+static inline fract32 dot2(int32_t a, int32_t b)
+{
+    fract32 r;
+    __asm__("A1 = %1.H * %2.H, A0 = %1.L * %2.L;\n\t%0 = (A0 += A1);" : "=d"(r) : "d"(a), "d"(b) : "A0", "A1");
+    return r;
+}
+/* the same, the two products apart */
+static inline void mul2(int32_t a, int32_t b, fract32 *h, fract32 *l)
+{
+    register fract32 rh __asm__("R1"), rl __asm__("R0");
+    __asm__("%0 = %2.H * %3.H, %1 = %2.L * %3.L;" : "=d"(rh), "=d"(rl) : "d"(a), "d"(b));
+    *h = rh;
+    *l = rl;
+}
 #else
+static inline int32_t curve2(int32_t z)
+{
+    int32_t l = (int16_t)z, h = z >> 16;
+    l = l < 0 ? (l == -32768 ? 32767 : -l) : l;
+    h = h < 0 ? (h == -32768 ? 32767 : -h) : h;
+    return pack2(16384 - (l >> 2), 16384 - (h >> 2));
+}
 static inline fract32 mul_hl(int32_t a, int32_t p) { return mul16(a >> 16, (int16_t)p); }
 static inline fract32 mul_hh(int32_t a, int32_t p) { return mul16(a >> 16, p >> 16); }
 static inline fract32 mul_ll(int32_t a, int32_t p) { return mul16((int16_t)a, (int16_t)p); }
-static inline fract32 mul_lh(int32_t a, int32_t p) { return mul16((int16_t)a, p >> 16); }
 static inline int32_t pack_hh(int32_t l, int32_t r) { return pack2(l >> 16, r >> 16); }
+static inline fract32 dot2(int32_t a, int32_t b) { return opz_add_q31(mul_hh(a, b), mul_ll(a, b)); }
+static inline void mul2(int32_t a, int32_t b, fract32 *h, fract32 *l)
+{
+    *h = mul_hh(a, b);
+    *l = mul_ll(a, b);
+}
 static inline int32_t add2(int32_t a, int32_t b)
 {
     int32_t lo = clampi((int16_t)a + (int16_t)b, -32768, 32767), hi = clampi((a >> 16) + (b >> 16), -32768, 32767);
@@ -321,19 +360,22 @@ typedef struct Lad {
 } Lad;
 
 /*
- * In place: lucina's 4-pole ladder (input less the averaged fed-back fourth stage, through x - x |x| / 2; four
- * one-poles), its input (driven: the DCO's gains carry the drive / 8) x 8 first; its output (averaged: a zero at Nyquist) through the clipper
- * y = z - z |z| / 2, z = clamp(post x + bias) (Q15, flat at +-1/2), y as a Q15 word for the output stage.
+ * In place: lucina's 4-pole ladder (four one-poles, the averaged fourth stage fed back), its input (the DCO's gains carry
+ * the drive / 8) x 8 through x - x |x| / 2, at twice the rate: the mean of the curve on the sample and halfway from the
+ * last one. Its output: the averaged fourth stage, a zero at Nyquist.
  */
 __attribute__((noinline)) static void ladder_block(fract32 *buf, State *s, const Lad *f)
 {
     fract32 y1 = s->y[0], y2 = s->y[1], y3 = s->y[2], y4 = s->y[3], fbs = s->x0, g = f->g, dg = f->dg;
+    fract32 xp = s->xp;
     int32_t kq = f->kq;
     for (int i = 0; i < OPZ_BLOCK_FRAMES; i++) {
-        fract32 x = opz_shl_q31(buf[i], 3);                     /* the drive, its gain already in the DCO's */
-        x = opz_sub_q31(x, opz_shl_q31(mul_hl(fbs >> 1, kq), 3));
-        int32_t v = clampi(x >> 16, -32767, 32767);
-        x = shl(v, 16) - (mul16(v, opz_abs_q31(v)) >> 1);
+        /* the input less the feedback, at an eighth (the drive's x 8 to come): shaped here and halfway from the last,
+         * the mean of the two */
+        fract32 xe = opz_sub_q31(buf[i], mul_hl(fbs >> 1, kq));
+        int32_t v = pack_hh(opz_shl_q31(opz_add_q31(xe, xp), 2), opz_shl_q31(xe, 3));
+        fract32 x = dot2(v, curve2(v));
+        xp = xe;
         fract32 last = y4;
         y1 = opz_add_q31(y1, mul_hh(opz_sub_q31(x, y1), g));       /* the high halves multiplied: mul16(d >> 16, g16) */
         y2 = opz_add_q31(y2, mul_hh(opz_sub_q31(y1, y2), g));
@@ -344,6 +386,7 @@ __attribute__((noinline)) static void ladder_block(fract32 *buf, State *s, const
         buf[i] = fbs;
     }
     s->x0 = fbs;
+    s->xp = xp;
     s->y[0] = y1;
     s->y[1] = y2;
     s->y[2] = y3;
@@ -353,25 +396,45 @@ __attribute__((noinline)) static void ladder_block(fract32 *buf, State *s, const
 /*
  * After the ladder, a loop of its own (in one, the states outgrow the registers and cost 15 cycles more): the bass
  * shelf, the output's lows (a one-pole at an octave under the cutoff, at half scale) x shelf added back, at a quarter
- * scale: no sum can overflow (|fbs| < 1), so no saturating adds; then the clipper.
+ * scale: no sum can overflow (|fbs| < 1), so no saturating adds.
  */
 __attribute__((noinline)) static void shape_block(fract32 *buf, State *s, const Lad *f)
 {
     fract32 lo = s->lo, g = f->g + f->dg, dg = f->dg;
-    int32_t ps = pack2(f->post, f->shelf), bias = f->bias;
+    int32_t ps = shl(f->shelf, 16);
     for (int i = 0; i < OPZ_BLOCK_FRAMES; i++) {
         fract32 h = buf[i] >> 1;
         lo += mul_hh(h - lo, g >> SHELF_SH);
         g += dg;
-        fract32 o = (h >> 1) + mul_hh(lo, ps);
-        int32_t z = clampi((mul_hl(o, ps) >> 11) + bias, -32767, 32767);
-        buf[i] = z - (mul16(z, opz_abs_q31(z)) >> 17);          /* z - z |z| / 2, Q15 in the word's low half */
+        buf[i] = (h >> 1) + mul_hh(lo, ps);
     }
     s->lo = lo;
 }
 
 /*
- * The output: buf (Q15 words) x the gains x the host's envelope, ADDed into out x 4. The envelope is stepped per 8
+ * The clipper, y = z - z |z| / 2, z = clamp(post x + bias) (Q15, flat at +-1/2), at twice the rate: its input also shaped
+ * halfway from the last one, the outputs through 1 2 1 / 4 (half a sample late). y in Q31, its high half for out_block.
+ */
+__attribute__((noinline)) static void clip_block(fract32 *buf, State *s, const Lad *f)
+{
+    fract32 op = s->op, sum = s->sum;
+    int32_t post = pack2(f->post, f->post), bias = pack2(f->bias, f->bias);
+    for (int i = 0; i < OPZ_BLOCK_FRAMES; i++) {
+        fract32 o = buf[i] >> 1, zc, zm;
+        mul2(pack_hh(o + op, o), post, &zc, &zm);
+        op = o;
+        int32_t z = add2(pack_hh(opz_shl_q31(zm, 5), opz_shl_q31(zc, 6)), bias);
+        mul2(z, curve2(z), &zc, &zm);
+        zm >>= 1;
+        buf[i] = sum + zm;
+        sum = zc + zm;
+    }
+    s->op = op;
+    s->sum = sum;
+}
+
+/*
+ * The output: buf (its high halves) x the gains x the host's envelope, ADDed into out x 4. The envelope is stepped per 8
  * samples (opz_env.h: r = c level, level = r + (1 - r^3) s: c^8 and s (1 + .. + c^7)), the left and right gains x the
  * envelope x 2 packed in a word (Q15 halves) and ramped to each group's end. On the Blackfin both sides multiply at
  * once: 6 instructions a sample, the same bits as the C. Returns the envelope's last level.
@@ -404,7 +467,7 @@ __attribute__((noinline)) static fract32 out_block(fract32 *out, const int32_t *
             "P2 = 8 (X);\n\t"
             "R4 = [I2++];\n\t"
             "LSETUP (1f, 2f) LC1 = P2;\n"
-            "1: R3 = R4.L * %[g].H, R2 = R4.L * %[g].L || R0 = [I0++] || R4 = [I2++];\n\t"
+            "1: R3 = R4.H * %[g].H, R2 = R4.H * %[g].L || R0 = [I0++] || R4 = [I2++];\n\t"
             "R2 = R2 << 2 (S);\n\t"
             "R0 = R0 + R2 (S) || R5 = [I0++] || NOP;\n\t"
             "R3 = R3 << 2 (S) || [I1++] = R0 || NOP;\n\t"
@@ -415,8 +478,8 @@ __attribute__((noinline)) static fract32 out_block(fract32 *out, const int32_t *
             : "R0", "R2", "R3", "R4", "R5", "P2", "I0", "I1", "I2", "A0", "A1", "LC1", "LT1", "LB1", "ASTAT", "memory");
 #else
         for (int k = 0; k < 8; k++) {
-            out[2 * k] = opz_add_q31(out[2 * k], opz_shl_q31(mul_ll(buf[k], g), 2));
-            out[2 * k + 1] = opz_add_q31(out[2 * k + 1], opz_shl_q31(mul_lh(buf[k], g), 2));
+            out[2 * k] = opz_add_q31(out[2 * k], opz_shl_q31(mul_hl(buf[k], g), 2));
+            out[2 * k + 1] = opz_add_q31(out[2 * k + 1], opz_shl_q31(mul_hh(buf[k], g), 2));
             g = add2(g, st);
         }
 #endif
@@ -472,6 +535,7 @@ void render(fract32 *out, uint32_t pitch, int32_t pitchSlope, void *state, const
         s->fresh = 0;
         s->x0 = 0;
         s->lo = 0;
+        s->xp = s->op = s->sum = 0;
         s->y[0] = s->y[1] = s->y[2] = s->y[3] = 0;
         /* the main saw at 0 (the attack's edge), the side saws anywhere: each note's beating starts elsewhere */
         s->seed += pitch;
@@ -559,6 +623,7 @@ void render(fract32 *out, uint32_t pitch, int32_t pitchSlope, void *state, const
 
     ladder_block(buf, s, &f);
     shape_block(buf, s, &f);
+    clip_block(buf, s, &f);
 
     /* ---- gains: level x velocity x track x key x the drive's compensation ------------------------------------------- */
     fract32 lvl = mul16(mul16(row_lerp(k_drv, du), row_lerp(k_trim, u1)) >> 16, OUT_GAIN);
