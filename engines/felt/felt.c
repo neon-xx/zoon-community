@@ -1,77 +1,114 @@
 /*
  * felt — a felt piano for the OP-Z's synth tracks: its strings computed, not recorded (5 KB slot).
  *
- *   P1  tone       live: partial i x t^i, t from 0.6 (muffled, 0) to 1 (the felt's own spectrum, 255)
- *   P2  strings    the detune between each note's two strings: one (0) .. 8 cents apart (255): the shimmer
+ *   P1  tone       live: each partial up the note t more, t 0.5 (muffled, 0) .. 1 (open, 255); the loudness held
+ *   P2  strings    live: the detune between a note's paired strings, one (0) .. 8 cents apart (255), tighter up the
+ *                  keyboard; and, from the next note, the second string's level (to a third of its gap): the shimmer
  *   ADSR           the host's, after the strings: decay long and sustain full; a soft attack, release as the pedal
  *
- * A note is 7 partials. The first three, where most of a felt piano's sound is, are each two strings detuned
- * against each other, one on the left, one on the right: they start in phase and drift apart, the beating and the
- * width of a real unison. Partials 4-7 are one string each, alternately left and right (below 150 Hz the upper four
- * spread to the 4th, 6th, 9th and 13th, so the bass keeps some body). Each string is a recursive "magic circle"
- * sine (two 16 x 16 multiplies a sample, no table, within 0.2 cents and 0.2 dB over 5 s), run at a constant half of
- * full scale with its level applied as a third multiply: pitch and decay stay exact at any level.
+ * A note is 14 oscillators, laid out by register (k_lay):
+ *   to C#3     partials 1-7 and 9-11 (the 8th is at the hammer's node), the first four as two strings
+ *   to A4      partials 1-7, the first three as two strings, and four soundboard modes
+ *   above      partials 1-5 (nothing past them is heard up there), the first two as two strings, and six modes
+ * Each is a recursive "magic circle" sine (x += e y, y -= e x, e = 2 sin(pi f / fs)) at a constant half of full
+ * scale, its level a third multiply: pitch and decay stay exact at any level.
  *
- * Per note, from the pitch and the velocity (set up in onNoteOn, the render skipping that voice's block meanwhile):
- *   - the stiffness stretches the partials: f_k = k f0 (1 + B k^2 / 2), B rising from the bass to the treble
- *   - the felt's spectrum: k^-p (p 2.8 soft .. 1.6 hard) under a Gaussian roll-off past 2 .. 9 harmonics, the
- *     strike point at 1/7.4 of the string thinning the 7th
- *   - the decay: 12 s at C4, longer in the bass, 2^-1 an octave in the treble, a little faster for higher
- *     partials, the prompt sound eight times faster than the aftersound it gives way to
- *   - the felt's thud: 20 ms of noise low-passed at 2 .. 4 x the note (300 Hz .. 5 kHz), quiet, a little louder
- *     and brighter up the treble, where a piano's attack is most of its sound
- *   - the strings' detune (P2) full up to C4, 2^-0.6 an octave above: tighter unisons, no chorus in the treble
- * Per block the strings follow the pitch (bends, glides, the LFO) and P2. A circle's coefficient e = 2 sin(pi f / fs)
- * reaches 1 at 7.1 kHz: a pair with a string past it runs on e / 2, each product doubled (two more instructions a
- * string). Strings past 13.5 kHz (e 1.7, where the circle's ellipse would double its peak) are left out.
+ * The two strings of a pair are not alike, as a piano's aren't: the first loud and quick to fade (its motion drives the
+ * soundboard), the second 7 .. 16 dB under it and three to five times slower. Together they are a piano's two-stage
+ * decay, and beat gently where they cross. (Version 1 had them equal: notes that pulsed to silence and back, and high
+ * notes that rang on, like an electric piano's tines.)
  *
- * The left and right sums share one word per sample (16 bits each: PACK and a dual saturating add, one instruction
- * each), so the stereo costs no more than mono did.
+ * k_key holds what changes along the keyboard, an octave a row, linear between: the partials' levels, both strings'
+ * decays, the thump, the detune. Its curves are drawn by hand along measurements of a grand played softly (the partials'
+ * levels and decays over 24 keys of the Salamander Grand Piano, Alexander Holm, CC BY 3.0: no audio of it is here), the
+ * decays longer than the grand's, the bass's fundamental stronger. What the measurements put right: a soft high
+ * note is nearly a sine (C6's second partial at -17 dB, its third at -40), fading in a second or two; a low one is mostly
+ * its 2nd to 7th partials.
  *
- * Status: a prototype (in development) to hear the approach; not yet on a device.
+ * The thump: the hammer and the soundboard, low (60 Hz .. 1 kHz) and ~0.3 s long on every key, 22 dB under a low note
+ * and 7 under a high one, where it is most of what says piano. Noise under 360 Hz (made at a quarter of the rate) and
+ * the modes, each a little elsewhere on every key. The gains rise over 2 .. 4 blocks (3 .. 6 ms), the felt's contact.
+ *
+ * Stereo: each pair's first oscillator left, its second right, then each side given half of the other.
+ *
+ * Partials stop at 7 kHz (e < 1); a note above that plays an octave down. The coefficients are dithered to 16 bits per
+ * block. A moving pitch retunes the strings each block and puts each circle back to its size, which it would shift.
+ *
+ * On the Blackfin a pair runs on both multipliers at once (8 instructions a sample, x in the accumulators; the
+ * compiler's own code took 15 for two), and so does the output: the same bits as the C beside them (FELT_NO_ASM,
+ * `opz cycles`' hashes).
+ *
+ * Loudness: at level 128 the presets within 0.8 dB of TE's synths' median on their track (K-weighted).
+ *
+ * CPU (`opz cycles`): 110 cycles per sample per voice, worst mean 113, worst block 135 (budget: target 150, sustained
+ * 167, one block 188); version 1: 138, 148, 166. The soak's costliest render (140,000 blocks): 136.
+ *
+ * Status: in development; version 2 not yet on a device.
  */
 #include "opz_dsp.h"
 #include "opz_engine.h"
 #include "opz_env.h"
 
-#define NP        7                     /* partials per voice */
-#define NC        10                    /* circles: partials 1-3 as two strings each, 4-7 as one */
-#define OSC_AMP   0x40000000            /* the circles run at half of full scale */
-#define INC_MAX   1315000000u           /* 13.5 kHz: a circle's increment limit (e < 1.7) */
-#define E_HALF    0x40000000            /* e >= 1 (sin >= 1/2, Q31): the circle runs on e / 2, doubled */
+#define NS        14                    /* oscillators per voice, in pairs: the first of each left, the second right */
+#define OSC_AMP   0x40000000            /* they run at half of full scale */
+#define INC_MAX   681000000u            /* 7 kHz: e = 2 sin(pi f / fs) stays under 1 */
 #define PI_4      1686629713            /* pi / 4, Q31 */
-#define OCT_C4    1612374               /* log2 of C4's increment, Q16 */
-#define LAM_C4    219                   /* C4's fundamental: T60 12 s, per block, Q18 */
-#define LAM_MIN   60                    /* T60 44 s */
-#define LAM_MAX   52428                 /* T60 50 ms */
-#define KHZ_INC   2890138u              /* 44.1 kHz in Q16: (inc x this) >> 40 is a frequency in kHz, Q8 */
-#define NZ_DECAY  30500                 /* the thud, per block: 20 ms, Q15 */
-#define SUM_PEAK  0x44000000            /* the partials' levels add up to 0.53 of full scale */
-#define INC_150   14606u                /* 150 Hz, >> 10: below it the upper partials spread out */
+#define HZ_EC     152982                /* pi / 44100, Q31: a low frequency's e / 2 */
 #define DET_MAX   76                    /* P2's spread: 4 cents each way at 255 (Q31 per u16 step) */
+#define SPREAD    16384                 /* each side's share of the other, Q15: half */
+#define OUT_GAIN  22600                 /* the loudness, Q15: TE's synths' median on the lead track at level 128 */
+#define KC        15                    /* k_key's columns: ten partials, then these */
+#define K_THUMP   10
+#define K_R1      11
+#define K_R2      12
+#define K_GAP     13
+#define K_DET     14
+#define NOISE_G   6000                  /* the thump's noise: two one-poles at 360 Hz, a quarter of the rate, Q15 */
 
-/* The partials' numbers, from the middle of the keyboard up and below 150 Hz, and for each the strike point
- * 0.3 + 0.7 |sin(pi k / 7.4)| (Q15) and log2 k (Q16). */
-static const uint8_t k_num[2][NP] = { { 1, 2, 3, 4, 5, 6, 7 }, { 1, 2, 3, 4, 6, 9, 13 } };
-static const int16_t k_comb[2][NP] = { { 19278, 27048, 31762, 32581, 29362, 22674, 13706 },
-                                       { 19278, 27048, 31762, 32581, 22674, 20210, 24426 } };
-static const int32_t k_log2[2][NP] = { { 0, 65536, 103872, 131072, 152170, 169408, 183983 },
-                                       { 0, 65536, 103872, 131072, 169408, 207744, 242516 } };
+/* Along the keyboard, a row an octave from E1 (midi 28): ten partials' levels and the thump's (half dB under full
+ * scale), the first and the second string's decays (k_lam), the second's level under the first (half dB), the detune. */
+static const uint8_t k_key[8][KC] = {
+    {  53,  37,  31,  41,  45,  47,  45,  53,  51,  49,  81,   9,   2,  14, 200 },
+    {  38,  32,  38,  46,  48,  54,  50,  64,  60,  58,  80,  10,   2,  14, 230 },
+    {  34,  36,  44,  48,  54,  54,  56,  72,  74,  76,  76,  11,   2,  16, 255 },
+    {  30,  40,  58,  62,  62,  70,  74,  98,  98,  98,  68,  13,   4,  18, 255 },
+    {  26,  54,  74,  86,  90,  98, 106, 118, 114, 110,  52,  16,   7,  22, 200 },
+    {  24,  68,  92, 108, 120, 124, 120, 116, 112, 108,  40,  20,  11,  26, 130 },
+    {  24,  84, 116, 132, 128, 124, 120, 116, 112, 108,  38,  24,  17,  30,  80 },
+    {  24, 100, 136, 132, 128, 124, 120, 116, 112, 108,  38,  28,  21,  32,  50 },
+};
+/* A level's decay per block, Q18: 1.5 dB a second x 2^(row / 4). */
+static const uint16_t k_lam[32] = {
+    66, 78, 93, 111, 132, 157, 187, 222, 264, 314, 373, 444, 528, 628, 747, 888,
+    1056, 1256, 1493, 1776, 2112, 2512, 2987, 3552, 4224, 5023, 5974, 7104, 8448, 10046, 11947, 14208
+};
+
+/* What each oscillator plays, by register (to C#3, to A4, above): the low bits a column of k_key (0..9: partials 1-7,
+ * 9, 10, 11; THUMP: a soundboard mode, in order), the high bits its string: alone, or the first or second of two. */
+#define THUMP  10
+#define FIRST  0x10
+#define SECOND 0x20
+static const uint8_t k_part[10] = { 1, 2, 3, 4, 5, 6, 7, 9, 10, 11 };
+static const uint8_t k_lay[3][NS] = {
+    { FIRST, SECOND, SECOND | 1, FIRST | 1, FIRST | 2, SECOND | 2, SECOND | 3, FIRST | 3, 4, 5, 6, 7, 8, 9 },
+    { FIRST, SECOND, SECOND | 1, FIRST | 1, FIRST | 2, SECOND | 2, 3, 4, 5, 6, THUMP, THUMP, THUMP, THUMP },
+    { FIRST, SECOND, FIRST | 1, SECOND | 1, 2, 3, 4, 5, THUMP, THUMP, THUMP, THUMP, THUMP, THUMP },
+};
+static const uint8_t k_modes[3] = { NS, 10, 8 };       /* where each layout's modes start */
+/* The soundboard's modes under the thump: Hz, their level under it (half dB) and their decay (k_lam). */
+static const uint16_t k_mode[6] = { 97, 163, 241, 372, 548, 790 };
+static const uint8_t k_mlv[6] = { 14, 10, 12, 16, 20, 26 }, k_mlam[6] = { 26, 27, 27, 28, 29, 30 };
 
 typedef struct State {
-    int32_t x[NC], y[NC];       /* the circles: 0/1, 2/3, 4/5 the two strings of partials 1-3, 6-9 partials 4-7 */
-    int32_t ec[NP];             /* the partials' coefficients 2 sin(pi f / fs) / 2, Q31 (0: none) */
-    fract32 a[NP];              /* the partials' levels, Q31 */
-    uint16_t lam[NP];           /* their prompt decays per block, Q18 (the aftersound's a fifth) */
-    fract32 half_b;             /* B / 2, Q31 */
-    fract32 prompt;             /* 1 at the strike, falling: the prompt decay's share */
-    fract32 nz, nlp;            /* the thud's level and its low-pass state */
-    uint32_t seed, dith, inc_e;
+    int32_t x[2 * NS];          /* the oscillators: every x, then every y */
+    uint32_t ec[NS];            /* their coefficients sin(pi f / fs), Q31 (0: none), the decay's k_lam row in the low byte */
+    fract32 a[NS];              /* their levels, Q31 */
+    uint32_t inc_e, dith;
+    fract32 nz, n1, n2;         /* the thump's noise: its level, its two low-passes, */
+    int32_t nv;                 /* its last value */
     fract32 amp, track_gain;
     OpzGains gains;
-    uint16_t ng;                /* the thud's low-pass coefficient, Q15 */
-    uint16_t dsc;               /* the strings' detune scale by register, Q15 (tighter in the treble) */
-    uint8_t busy, vel, low;
+    uint8_t det, lay, busy, ramp;
 } State;
 
 _Static_assert(sizeof(State) <= OPZ_VOICE_STATE_BYTES, "the voice state must fit in OPZ_VOICE_STATE_BYTES");
@@ -92,9 +129,8 @@ void init(void *state, uint32_t track, uint32_t arg2, void *mem, void *scratch)
     State *s = state;
     opz_clear(s, sizeof(State));
     s->track_gain = opz_track_gain(track);
-    s->seed = 0x2545f491u + track;
+    s->dith = 0x2545f491u + track;
 }
-
 
 #if defined(__bfin__)
 static inline fract32 mul16(int32_t a, int32_t b) { return __builtin_bfin_mult_fr1x32((fract16)a, (fract16)b); }
@@ -107,6 +143,9 @@ static inline fract32 mul16(int32_t a, int32_t b)
 #endif
 
 static inline int32_t clampi(int32_t v, int32_t lo, int32_t hi) { return v < lo ? lo : v > hi ? hi : v; }
+
+/* x << n of a signed value, in unsigned arithmetic (defined for negatives). */
+static inline int32_t shl(int32_t x, int n) { return (int32_t)((uint32_t)x << n); }
 
 /* Two 16-bit values in one word (lo in the low half), and 16 x 16 multiplies that read a word's high half and one
  * half of a packed word directly: one instruction each on the Blackfin, the same bits as mul16 on the host. */
@@ -159,95 +198,103 @@ static inline int32_t add2(int32_t a, int32_t b)
 }
 #endif
 
-/* log2(inc) in Q16, within 0.005 octave. */
-__attribute__((noinline)) static int32_t log2_q16(uint32_t inc)
+/* 10^(-h / 40): h half decibels under full scale, Q31. */
+__attribute__((noinline)) static fract32 level_q31(int32_t h)
 {
-    int n = opz_norm32((int32_t)inc);
-    int32_t x = (int32_t)(((inc << n) - 0x40000000u) >> 14);
-    return ((30 - n) << 16) + x + ((((int32_t)(((uint32_t)x * (uint32_t)(65536 - x)) >> 16)) * 22715) >> 16);
+    return (fract32)((opz_exp2_q16(-5443 * clampi(h, 1, 192)) << 15) - 1);
 }
 
-/* Partial number k's increment: inc k (1 + B k^2 / 2), or 0 past INC_MAX. */
-static uint32_t partial_inc(const State *s, uint32_t inc, int k)
+/* A partial's e / 2 = sin(pi f / fs), its frequency k f0 stretched by the string's stiffness, or 0 past 7 kHz. */
+__attribute__((noinline)) static uint32_t partial_ec(uint32_t inc, uint32_t k)
 {
-    uint32_t hi = opz_mul_u32_shr16(inc, (uint32_t)k) >> 16;                       /* the high word of inc k */
-    if (hi || inc * (uint32_t)k > INC_MAX) return 0;
-    uint32_t stretch = (uint32_t)opz_mul_q31(s->half_b, k * k << 16) + 65536u;     /* Q16 */
-    uint32_t pi = opz_mul_u32_shr16(inc * (uint32_t)k, stretch);
-    return pi > INC_MAX ? 0 : pi;
+    if ((inc >> 8) * k > (INC_MAX >> 8)) return 0;
+    /* the stretch 1 + B k^2 / 2, Q16: B / 2 rises with the pitch, 7e-5 at C3 to 4e-4 at C6 */
+    uint32_t pi = opz_mul_u32_shr16(inc * k, 65536u + ((((inc >> 14) + 400u) * k * k) >> 8));
+    if (pi > INC_MAX) return 0;
+    fract32 a = opz_shl_q31(opz_mul_q31((fract32)(pi >> 1), PI_4), 2);              /* pi f / fs, Q31 */
+    int32_t a16 = a >> 16, a2 = mul16(a16, a16) >> 16, a3 = mul16(a2, a16) >> 16;    /* small terms, 16 bits */
+    return (uint32_t)(a - mul16(a3, 5461) + mul16(mul16(a3, a2) >> 16, 270));        /* a - a^3 / 6 + a^5 / 120 */
 }
 
-/* The note's partials: the felt's spectrum, the decays, the thud. From onNoteOn, the render skipping the voice. */
-static void strike(State *s, uint32_t inc)
+/* The strings' coefficients at a pitch, each decay's row kept. */
+__attribute__((noinline)) static void tune(State *s, uint32_t inc)
 {
-    int low = (inc >> 10) < INC_150;
-    s->low = (uint8_t)low;
-    int32_t oct = log2_q16(inc) - OCT_C4;                                         /* octaves from C4, Q16 */
-    int32_t lb = clampi((oct * 59) >> 6, -86000, 255000);                           /* B: x 2^0.9 an octave */
-    s->half_b = (fract32)opz_mul_u32_shr16(opz_exp2_q16(lb), 107374u);             /* 5e-5 x 2^lb, Q31 */
-    /* the felt: bright = velocity (Q14, 0..1), the roll-off k^-p with p 2.8 .. 1.6 (0.3 less an octave above C4,
-     * down to 0.9), a Gaussian past 2 .. 9 harmonics (3 more an octave above C4): the treble's harder hammers */
-    int32_t v15 = (s->vel * 258) & 0x7fff, bright = v15 >> 1;
-    int32_t tr = oct > 0 ? oct : 0;                                                /* octaves above C4, Q16 */
-    int32_t p = clampi(183501 - ((bright * 78643) >> 14) - ((tr * 19661) >> 16), 58982, 183501);
-    int32_t c = 131072 + ((bright * 458752) >> 14) + tr * 3;                       /* 2 + 7 bright + 3 / octave */
-    uint32_t invc = opz_div_one_by((uint32_t)c >> 4);                              /* 2^35 / c */
-    /* the decay: T60 12 s at C4, x 2^-0.65 an octave, 2^-1 above C4 (the treble rings short) */
-    int32_t treble = oct > 0 ? oct : 0;                                            /* octaves above C4, Q16 */
-    int32_t lam1 = (int32_t)((LAM_C4 * opz_exp2_q16(((oct * 42) >> 6) + ((treble * 23) >> 6))) >> 16);
-    int32_t sum = 0;
-    for (int i = 0; i < NP; i++) {
-        int k = k_num[low][i];
-        uint32_t pi = partial_inc(s, inc, k);
-        if (!pi) {
-            s->a[i] = 0;
-            s->lam[i] = 0;
-            continue;
+    s->inc_e = inc;
+    while (inc > INC_MAX) inc >>= 1;                    /* past 7 kHz: an octave down */
+    const uint8_t *lay = k_lay[s->lay];
+    int last = -1;
+    uint32_t e = 0;
+    for (int i = 0; i < NS; i++) {
+        int c = lay[i] & 15;
+        if (c == THUMP) break;
+        if (c != last) e = partial_ec(inc, k_part[c]) & ~255u;
+        last = c;
+        s->ec[i] = e | (s->ec[i] & 255u);
+        /* a moving pitch pumps the circle (x^2 + y^2 - e x y shifts with e): back to its size, or a wide LFO would
+         * slowly swell it */
+        int32_t x = s->x[i] >> 16, y = s->x[NS + i] >> 16;
+        fract32 d = 0x20000000 - mul16(x, x) - mul16(y, y) + shl(mul16(mul16(x, y) >> 16, (int32_t)(e >> 16)), 1);
+        d = clampi(d, -0x10000000, 0x10000000) >> 16;
+        s->x[i] += shl(mul16(x, d), 1);
+        s->x[NS + i] += shl(mul16(y, d), 1);
+    }
+}
+
+/* A column of k_key at a note, linear between its octaves. */
+static int32_t key_at(const uint8_t *row, int c, int f)
+{
+    return row[c] + (((row[c + KC] - row[c]) * f * 5462) >> 16);                   /* f / 12 */
+}
+
+/* A note's oscillators from rest: levels, decays, the thump. From onNoteOn, the render skipping the voice. */
+__attribute__((noinline)) static void strike(State *s, int note, int vel, uint32_t p2)
+{
+    int n = clampi(note - 28, 0, 83), o = (n * 171) >> 11, f = n - o * 12;           /* octave and semitone */
+    const uint8_t *row = k_key[o];
+    int lay = note < 50 ? 0 : note < 70 ? 1 : 2;
+    s->lay = (uint8_t)lay;
+    int32_t r1 = key_at(row, K_R1, f), r2 = key_at(row, K_R2, f);
+    /* the second string's level: P2 brings it up, to a third of its gap */
+    int32_t gap = (key_at(row, K_GAP, f) * (int32_t)(((98304u - p2) * 171u) >> 8)) >> 16;
+    int32_t th = key_at(row, K_THUMP, f);
+    for (int i = 0; i < NS; i++) {
+        int c = k_lay[lay][i], k = c & 15, m = i - k_modes[lay];
+        int32_t h, r;
+        if (m >= 0) {
+            h = th + k_mlv[m];
+            r = k_mlam[m];
+            /* the modes a little elsewhere on every key */
+            s->ec[i] = ((uint32_t)k_mode[m] * (HZ_EC + (((note * (5 + 2 * m)) & 15) - 8) * 1200)) & ~255u;
+        } else {
+            h = key_at(row, k, f) + ((k * (100 - vel)) >> 4);                      /* softer: darker */
+            r = r1 + (k >> 1);
+            if (c & SECOND) {
+                h += gap;
+                r = r2 + (k >> 1);
+            }
+            s->ec[i] = 0;
         }
-        int32_t r = (int32_t)(((uint32_t)k * (invc >> 3)) >> 16);                  /* k / c, Q16 */
-        int32_t rr = (int32_t)(((uint32_t)r * (uint32_t)r) >> 16);
-        int32_t e = -(int32_t)opz_mul_u32_shr16((uint32_t)p, (uint32_t)k_log2[low][i]) - (rr > 0x7ffff ? 0x7ffff : rr);
-        int32_t amp = (int32_t)((opz_exp2_q16(e) * (uint32_t)k_comb[low][i]) >> 1);  /* Q30 */
-        s->a[i] = amp;
-        sum += amp >> 6;
-        /* the partial's decay: the fundamental's x (1 + 0.16 (k - 1)), + 6e-4 per kHz^2 */
-        uint32_t khz = opz_mul_u32_shr16(pi, KHZ_INC) >> 24;                        /* kHz, Q8 */
-        int32_t lam = lam1 + (((lam1 * (k - 1)) * 5) >> 5) + (int32_t)((khz * khz * 160u) >> 16);
-        s->lam[i] = (uint16_t)clampi(lam, LAM_MIN, LAM_MAX);
-    }
-    uint32_t sc = opz_div_one_by((uint32_t)(sum > 1 ? sum : 1));                  /* 2^31 / sum */
-    for (int i = 0; i < NP; i++) {
-        uint32_t ratio = opz_mul_u32_shr16((uint32_t)(s->a[i] >> 6), sc);            /* a / sum, Q15 */
-        s->a[i] = opz_mul_q31((fract32)(ratio << 16), SUM_PEAK);
-    }
-    /* every string from rest in the same phase: they drift apart by their detune */
-    for (int i = 0; i < NC; i++) {
+        s->ec[i] |= (uint32_t)clampi(r, 0, 31);
+        s->a[i] = level_q31(h);
         s->x[i] = 0;
-        s->y[i] = OSC_AMP;
+        s->x[NS + i] = (i & 2) ? -OSC_AMP : OSC_AMP;
     }
-    s->prompt = OPZ_ONE;
-    /* the thud: v^2 x 0.03 of full scale, x (1 + 0.75 octave above C4) */
-    s->nz = opz_mul_q31(opz_mul_q31(v15 << 16, v15 << 16), 64424509 + treble * 491);
-    /* its cutoff follows the note: f0 x (2 .. 4 by velocity), 300 Hz .. 5 kHz (g ~ 2 pi fc / fs) */
-    int32_t f0 = (int32_t)(opz_mul_u32_shr16(inc, 44100u) >> 16);                 /* Hz */
-    int32_t fc = clampi((f0 * (32768 + bright * 2)) >> 14, 300, 5000);
-    s->ng = (uint16_t)((fc * 4670) >> 10);
-    /* the strings' detune: full to C4, 2^-0.6 an octave above */
-    s->dsc = (uint16_t)clampi((int32_t)(opz_exp2_q16(-((treble * 38) >> 6)) >> 1), 0, 32767);
-    s->nlp = 0;
-    s->inc_e = 0;
+    s->nz = level_q31(th);
+    s->n1 = s->n2 = s->nv = 0;
+    s->det = (uint8_t)key_at(row, K_DET, f);
+    tune(s, opz_note_inc(note));
 }
 
 void onNoteOn(int note, uint8_t velocity, void *state, const uint32_t *params)
 {
-    (void)params;
     State *s = state;
     s->busy = 1;                /* render skips the voice until the strike is set up */
     __asm__ volatile("" ::: "memory");
-    s->amp = opz_mul_q31(opz_velocity_q31(velocity), s->track_gain);
-    s->vel = velocity;
-    s->gains.started = 0;
-    strike(s, opz_note_inc(note));
+    s->amp = mul16(opz_mul_q31(opz_velocity_q31(velocity), s->track_gain) >> 16, OUT_GAIN);
+    strike(s, note, velocity, (uint32_t)opz_param_u16(params[OPZ_P_P2]));
+    s->gains.l = s->gains.r = 0;                        /* the felt's soft contact: the gains rise from 0 */
+    s->gains.started = 1;
+    s->ramp = note < 70 ? 4 : 2;
     __asm__ volatile("" ::: "memory");
     s->busy = 0;
 }
@@ -257,90 +304,188 @@ void onNoteOff(int note, void *state)
     (void)note; (void)state;
 }
 
-/* Two circles into buf, the first into the left half of each word, the second into the right: x += e y, y -= e x;
- * out += a x. e and a packed: the first circle's in the low halves, the second's in the high. `half` is a constant
- * at each call: then e holds e / 2 (a circle past 7.1 kHz, e from 1 to 1.7) and each product is doubled. */
-__attribute__((always_inline)) static inline void pair_loop(int32_t *buf, State *s, int c, int32_t e, int32_t a,
-                                                            int half)
+/* A pair's coefficients and levels, the first oscillator's in the low halves (Q15). */
+typedef struct Pair {
+    int32_t e, a;
+} Pair;
+
+/* Written whole and read within one render: in the slot, not on the stack, as `levels` reads the slot's tables and
+ * multiplies in the loop that fills it (the hang trap, dev/docs/engines.md rule 11). */
+static Pair s_pr[NS / 2];
+
+/*
+ * The pairs added into buf, the first oscillator of each in a word's low half (left), the second in its high half
+ * (right): x += e y, y -= e x, out += a x. On the Blackfin a pair's two run at once on its two multipliers, x in the
+ * accumulators: 8 instructions a sample (GCC's own code: 15). The same bits in C.
+ */
+__attribute__((noinline)) static void pairs_block(int32_t *buf, State *s, const Pair *p)
 {
-    int32_t x0 = s->x[c], y0 = s->y[c], x1 = s->x[c + 1], y1 = s->y[c + 1];
-    for (int i = 0; i < OPZ_BLOCK_FRAMES; i++) {
-        x0 += mul_hl(y0, e) << half;
-        y0 -= mul_hl(x0, e) << half;
-        x1 += mul_hh(y1, e) << half;
-        y1 -= mul_hh(x1, e) << half;
-        buf[i] = add2(buf[i], pack_hh(mul_hl(x0, a), mul_hh(x1, a)));
+    int32_t *x = s->x;
+    for (int n = 0; n < NS / 2; n++, x += 2, p++) {
+        if (!p->a) continue;
+#if defined(__bfin__) && !defined(FELT_NO_ASM)
+        __asm__ volatile(
+            "R0 = [%[x]];\n\t"
+            "R1 = [%[x] + 4];\n\t"
+            "A0 = R0;\n\t"
+            "A1 = R1;\n\t"
+            "R2 = [%[x] + %[y]];\n\t"
+            "R3 = [%[x] + %[y] + 4];\n\t"
+            "R6 = [%[p]];\n\t"
+            "R5 = [%[p] + 4];\n\t"
+            "I0 = %[b];\n\t"
+            "I1 = %[b];\n\t"
+            "P2 = 64 (X);\n\t"
+            "R7 = PACK(R3.H, R2.H) || R4 = [I0++] || NOP;\n\t"
+            "LSETUP (1f, 2f) LC0 = P2;\n"
+            "1: R1 = (A1 += R7.H * R6.H), R0 = (A0 += R7.L * R6.L);\n\t"
+            "R7 = PACK(R1.H, R0.H);\n\t"
+            "R1 = R7.H * R6.H, R0 = R7.L * R6.L;\n\t"
+            "R2 = R2 - R0;\n\t"
+            "R3 = R3 - R1;\n\t"
+            "R0.H = R7.H * R5.H, R0.L = R7.L * R5.L (T);\n\t"
+            "R4 = R4 +|+ R0 (S);\n"
+            "2: R7 = PACK(R3.H, R2.H) || [I1++] = R4 || R4 = [I0++];\n\t"
+            "R0 = A0.W;\n\t"
+            "R1 = A1.W;\n\t"
+            "[%[x]] = R0;\n\t"
+            "[%[x] + 4] = R1;\n\t"
+            "[%[x] + %[y]] = R2;\n\t"
+            "[%[x] + %[y] + 4] = R3;\n\t"
+            :
+            : [x] "a"(x), [b] "a"(buf), [p] "a"(p), [y] "i"(4 * NS)
+            : "R0", "R1", "R2", "R3", "R4", "R5", "R6", "R7", "P2", "I0", "I1", "A0", "A1", "LC0", "LT0", "LB0", "ASTAT",
+              "memory");
+#else
+        int32_t x0 = x[0], x1 = x[1], y0 = x[NS], y1 = x[NS + 1], e = p->e, a = p->a;
+        for (int i = 0; i < OPZ_BLOCK_FRAMES; i++) {
+            x0 += mul_hl(y0, e);
+            x1 += mul_hh(y1, e);
+            y0 -= mul_hl(x0, e);
+            y1 -= mul_hh(x1, e);
+            buf[i] = add2(buf[i], pack_hh(mul_hl(x0, a), mul_hh(x1, a)));
+        }
+        x[0] = x0;
+        x[1] = x1;
+        x[NS] = y0;
+        x[NS + 1] = y1;
+#endif
     }
-    s->x[c] = x0;
-    s->y[c] = y0;
-    s->x[c + 1] = x1;
-    s->y[c + 1] = y1;
 }
 
-__attribute__((noinline)) static void pair_block(int32_t *buf, State *s, int c, int32_t e, int32_t a)
+/* The thump's noise into both halves of buf (written, not added), or silence: made at a quarter of the rate (it stops
+ * around 400 Hz), linear between. */
+__attribute__((noinline)) static void noise_block(int32_t *buf, State *s)
 {
-    pair_loop(buf, s, c, e, a, 0);
-}
-
-__attribute__((noinline)) static void pair_block_half(int32_t *buf, State *s, int c, int32_t e, int32_t a)
-{
-    pair_loop(buf, s, c, e, a, 1);
-}
-
-/* The thud into both halves of buf (written, not added), or silence. */
-__attribute__((noinline)) static void thud_block(int32_t *buf, State *s)
-{
-    if (s->nz < 0x8000) {
+    if (s->nz < 0x20000) {
         for (int i = 0; i < OPZ_BLOCK_FRAMES; i++) buf[i] = 0;
         return;
     }
-    uint32_t seed = s->seed;
-    int32_t lvl = s->nz >> 16, g = s->ng;
-    fract32 lp = s->nlp;
-    for (int i = 0; i < OPZ_BLOCK_FRAMES; i++) {
+    uint32_t seed = s->dith;
+    int32_t lvl = s->nz >> 16;
+    fract32 n1 = s->n1, n2 = s->n2;
+    int32_t v = s->nv;
+    for (int i = 0; i < OPZ_BLOCK_FRAMES; i += 4) {
         seed = seed * 1664525u + 1013904223u;
-        lp += mul16((mul16((int32_t)seed >> 16, lvl) - lp) >> 16, g);
-        buf[i] = pack_hh(lp, lp);
+        n1 += mul16((((int32_t)seed >> 1) - n1) >> 16, NOISE_G);
+        n2 += mul16((n1 - n2) >> 16, NOISE_G);
+        int32_t w = opz_shl_q31(mul_hl(n2, lvl), 2) >> 16, d = (w - v) >> 2;
+        int32_t p = pack2(v, v), q = pack2(d, d);
+        buf[i] = p;
+        p = add2(p, q);
+        buf[i + 1] = p;
+        p = add2(p, q);
+        buf[i + 2] = p;
+        buf[i + 3] = add2(p, q);
+        v = w;
     }
-    s->seed = seed;
-    s->nlp = lp;
-    s->nz = mul16(s->nz >> 16, NZ_DECAY);
+    s->dith = seed;
+    s->n1 = n1;
+    s->n2 = n2;
+    s->nv = v;
+    s->nz -= mul16(s->nz >> 16, 1100);                  /* T60 300 ms */
 }
 
-/* The host's envelope stepped per 4 samples (r = c^4 level, level = r + (1 - r^3) s (1 + c + c^2 + c^3)), its level
- * at each group's start and end; the left and right gains x the envelope x 2 packed in one word (Q15 halves), ramped
- * across each group; per sample each half of buf x its gain ADDed into out, x 4. Returns the envelope's last level. */
+/*
+ * The output: buf's sides each given half of the other, x the gains x the host's envelope, ADDed into out x 4.
+ * The envelope is stepped per 8 samples (opz_env.h: r = c level, level = r + (1 - r^3) s: c^8 and s (1 + .. + c^7)), the
+ * gains x the envelope x 2 packed in a word (Q15 halves) and ramped to each group's end. Returns its last level.
+ */
 __attribute__((noinline)) static fract32 out_block(fract32 *out, const int32_t *buf, State *s, ADSR *env, fract32 dl,
                                                    fract32 dr)
 {
-    fract32 level = OPZ_ADSR_LEVEL(env), coef = OPZ_ADSR_COEF(env), step = OPZ_ADSR_STEP(env);
-    fract32 c2 = opz_mul_q31(coef, coef), c4 = opz_mul_q31(c2, c2);
-    fract32 s4 = opz_mul_q31(opz_mul_q31(step, (OPZ_ONE >> 1) + (coef >> 1)), (OPZ_ONE >> 1) + (c2 >> 1));
-    s4 = opz_shl_q31(s4, 2);
+    fract32 level = OPZ_ADSR_LEVEL(env), c = OPZ_ADSR_COEF(env), s8 = OPZ_ADSR_STEP(env);
+    for (int k = 0; k < 3; k++) {
+        s8 = opz_shl_q31(opz_mul_q31(s8, (OPZ_ONE >> 1) + (c >> 1)), 1);           /* s (1 + c)(1 + c^2)(1 + c^4) */
+        c = opz_mul_q31(c, c);
+    }
     fract32 gl = s->gains.l, gr = s->gains.r;
-    int32_t g = pack2(opz_shl_q31(mul16(gl >> 16, level >> 16), 1) >> 16,
-                      opz_shl_q31(mul16(gr >> 16, level >> 16), 1) >> 16);
-    for (int grp = 0; grp < OPZ_BLOCK_FRAMES / 4; grp++) {
-        fract32 r = opz_mul_q31(c4, level);
+    int32_t e0 = level >> 16;
+    int32_t g = pack_hh(opz_shl_q31(mul_hl(gl, e0), 1), opz_shl_q31(mul_hl(gr, e0), 1));
+    const int32_t w = pack2(SPREAD, SPREAD);
+    for (int grp = 0; grp < OPZ_BLOCK_FRAMES / 8; grp++) {
+        fract32 r = opz_mul_q31(c, level);
         int32_t r16 = r >> 16;
-        level = opz_add_q31(r, opz_mul_q31(OPZ_ONE - mul16(mul16(r16, r16) >> 16, r16), s4));
-        gl = opz_add_q31(gl, dl << 2);
-        gr = opz_add_q31(gr, dr << 2);
+        level = opz_add_q31(r, opz_mul_q31(OPZ_ONE - mul16(mul16(r16, r16) >> 16, r16), s8));
+        gl += dl << 3;
+        gr += dr << 3;
         int32_t e1 = level >> 16;
-        int32_t l1 = opz_shl_q31(mul16(gl >> 16, e1), 1) >> 16, r1 = opz_shl_q31(mul16(gr >> 16, e1), 1) >> 16;
-        int32_t st = pack2((l1 - (int16_t)g) >> 2, (r1 - (g >> 16)) >> 2);
-        const int32_t *b = buf + 4 * grp;
-        fract32 *o = out + 8 * grp;
-        for (int k = 0; k < 4; k++) {
-            o[2 * k] = opz_add_q31(o[2 * k], opz_shl_q31(mul_ll(b[k], g), 2));
-            o[2 * k + 1] = opz_add_q31(o[2 * k + 1], opz_shl_q31(mul_hh(b[k], g), 2));
+        int32_t gn = pack_hh(opz_shl_q31(mul_hl(gl, e1), 1), opz_shl_q31(mul_hl(gr, e1), 1));
+        int32_t st = pack2(((int16_t)gn - (int16_t)g) >> 3, ((gn >> 16) - (g >> 16)) >> 3);
+#if defined(__bfin__) && !defined(FELT_NO_ASM)
+        __asm__ volatile(
+            "I0 = %[o];\n\t"
+            "I1 = %[o];\n\t"
+            "I2 = %[b];\n\t"
+            "P2 = 8 (X);\n\t"
+            "R4 = [I2++];\n\t"
+            "LSETUP (1f, 2f) LC1 = P2;\n"
+            "1: R5.H = R4.L * %[w].H, R5.L = R4.H * %[w].L (T) || R0 = [I0++] || NOP;\n\t"
+            "R4 = R4 +|+ R5 (S);\n\t"
+            "R3 = R4.H * %[g].H, R2 = R4.L * %[g].L || R4 = [I2++] || NOP;\n\t"
+            "R2 = R2 << 2 (S);\n\t"
+            "R0 = R0 + R2 (S) || R5 = [I0++] || NOP;\n\t"
+            "R3 = R3 << 2 (S) || [I1++] = R0 || NOP;\n\t"
+            "R5 = R5 + R3 (S);\n"
+            "2: %[g] = %[g] +|+ %[st] (S) || [I1++] = R5 || NOP;\n\t"
+            : [g] "+d"(g)
+            : [o] "a"(out), [b] "a"(buf), [st] "d"(st), [w] "d"(w)
+            : "R0", "R2", "R3", "R4", "R5", "P2", "I0", "I1", "I2", "A0", "A1", "LC1", "LT1", "LB1", "ASTAT", "memory");
+#else
+        for (int k = 0; k < 8; k++) {
+            int32_t b = add2(buf[k], pack_hh(mul_hl(buf[k], w), mul_ll(buf[k], w)));
+            out[2 * k] = opz_add_q31(out[2 * k], opz_shl_q31(mul_ll(b, g), 2));
+            out[2 * k + 1] = opz_add_q31(out[2 * k + 1], opz_shl_q31(mul_hh(b, g), 2));
             g = add2(g, st);
         }
-        g = pack2(l1, r1);
+#endif
+        g = gn;
+        out += 16;
+        buf += 8;
     }
     s->gains.l = gl;
     s->gains.r = gr;
     return level;
+}
+
+/* Per block, each oscillator: its coefficient detuned and dithered to Q15, its level x the tilt, then decayed. No
+ * branch: a jump costs more here than the arithmetic. */
+__attribute__((noinline)) static void levels(State *s, Pair *p, const int16_t *tilt, const int32_t *det, uint32_t dith)
+{
+    const uint8_t *lay = k_lay[s->lay];
+    int16_t *o = (int16_t *)p;
+    uint32_t *pe = s->ec;
+    fract32 *pa = s->a;
+    for (int i = 0; i < NS; i++) {
+        int c = lay[i];
+        uint32_t ec = pe[i];
+        fract32 lv = pa[i];
+        int32_t a = mul_hl(lv, tilt[c & 15]) >> 16;
+        pa[i] = lv - (mul16(lv >> 16, k_lam[ec & 31]) >> 3);
+        o[(i & 1) + 2] = (int16_t)(ec >> 8 ? a : 0);
+        o[i & 1] = (int16_t)((ec + (uint32_t)mul_hh((int32_t)ec, det[c >> 4]) + dith) >> 15);
+        o += (i & 1) << 2;
+    }
 }
 
 void render(fract32 *out, uint32_t pitch, int32_t pitchSlope, void *state, const uint32_t *params, ADSR *env)
@@ -354,60 +499,30 @@ void render(fract32 *out, uint32_t pitch, int32_t pitchSlope, void *state, const
     uint32_t inc = pitch + ((uint32_t)pitchSlope << 5);                            /* the block's middle */
     if (pitchSlope < 0 ? inc > pitch : inc < pitch) inc = pitch;
     if (inc < 0x10000u) inc = 0x10000u;
-    if (inc > 0x7fff0000u) inc = 0x7fff0000u;
+    if (inc != s->inc_e) tune(s, inc);
 
-    /* the partials' coefficients when the pitch moved: 2 sin(pi f / fs) (a - a^3/6 + a^5/120 - a^7/5040) */
-    if (inc != s->inc_e) {
-        s->inc_e = inc;
-        for (int i = 0; i < NP; i++) {
-            uint32_t pi = partial_inc(s, inc, k_num[s->low][i]);
-            if (!pi) {
-                s->ec[i] = 0;
-                continue;
-            }
-            fract32 a = opz_shl_q31(opz_mul_q31((fract32)(pi >> 1), PI_4), 2);      /* pi f / fs, Q31 */
-            int32_t a16 = a >> 16, a2 = mul16(a16, a16) >> 16, a3 = mul16(a2, a16) >> 16; /* small terms, 16 bits */
-            int32_t a5 = mul16(a3, a2) >> 16, a7 = mul16(a5, a2) >> 16;
-            s->ec[i] = a - mul16(a3, 5461) + mul16(a5, 273) - mul16(a7, 7);             /* sin a = e / 2 */
-        }
-    }
-
-    /* per block: the coefficients dithered to Q15; each partial's level decays, prompt then aftersound */
+    int32_t buf[OPZ_BLOCK_FRAMES + 1];                  /* + 1: the pipelined loops read one word ahead */
     s->dith = s->dith * 1664525u + 1013904223u;
-    uint32_t dith = s->dith >> 17;                                                  /* under one Q15 step */
-    fract32 f = (OPZ_ONE / 8) + opz_mul_q31(s->prompt, 0x70000000);                 /* 1/8 + 7/8 prompt */
-    s->prompt = opz_mul_q31(s->prompt, OPZ_ONE - ((int32_t)s->lam[0] << 14));    /* gone by T60 / 3 */
-    for (int i = 0; i < NP; i++) s->a[i] = opz_mul_q31(s->a[i], OPZ_ONE - opz_mul_q31((fract32)s->lam[i] << 13, f));
-
-    int32_t buf[OPZ_BLOCK_FRAMES];
-    thud_block(buf, s);
-    /* P1, live: partial i's level x t^i, t 0.6 .. 1; each of the first three's two strings at half its level */
-    int32_t t = 19661 + ((opz_param_u16(params[OPZ_P_P1]) * 13107) >> 16), g = 32767;   /* Q15 */
-    int32_t lv[NP];
-    for (int i = 0; i < NP; i++) {
-        lv[i] = mul16(s->a[i] >> 16, g) >> 16;
+    uint32_t dith = s->dith >> 17;                      /* the coefficients dithered to Q15: under one step */
+    noise_block(buf, s);
+    /* P1, live: each partial down the column x t more, t 0.5 .. 1 (the thump, column 10: as it is) */
+    int32_t t = 16384 + (opz_param_u16(params[OPZ_P_P1]) >> 2);
+    int32_t g = t > 25000 ? 32767 - (((t - 25000) * 3) >> 2) : 32767;              /* the bright end's loudness held */
+    int16_t tilt[THUMP + 1];
+    for (int k = 0; k < THUMP; k++) {
+        tilt[k] = (int16_t)g;
         g = mul16(g, t) >> 16;
     }
-    /* the strings: partials 1-3 detuned -+ P2 (0 .. 4 cents each way: e (1 -+ d), d under 0.24 %, its error well under
-     * a cent), dithered to Q15 */
-    fract32 dq = opz_mul_q31(opz_param_u16(params[OPZ_P_P2]) * DET_MAX, s->dsc << 16); /* d, Q31 */
-    for (int c = 0; c < NC; c += 2) {
-        int i = c < 6 ? c >> 1 : c - 3;                                             /* the circle's partial */
-        int32_t ea = s->ec[i], eb = c < 6 ? ea : s->ec[i + 1];
-        int32_t d = c < 6 ? opz_mul_q31(ea, dq) : 0;
-        int32_t a0 = c < 6 ? lv[i] >> 1 : lv[i], a1 = c < 6 ? a0 : lv[i + 1];
-        if (!(ea | eb)) continue;
-        int half = ea >= E_HALF || eb >= E_HALF, sh = 15 + half;     /* a pair past 7.1 kHz runs on e / 2 */
-        int32_t e0 = ea ? (int32_t)(((uint32_t)(ea - d) + (dith << half)) >> sh) : 0;
-        int32_t e1 = eb ? (int32_t)(((uint32_t)(eb + d) + (dith << half)) >> sh) : 0;
-        e0 = e0 > 32767 ? 32767 : e0;
-        e1 = e1 > 32767 ? 32767 : e1;
-        if (half) pair_block_half(buf, s, c, pack2(e0, e1), pack2(a0, a1));
-        else pair_block(buf, s, c, pack2(e0, e1), pack2(a0, a1));
-    }
+    tilt[THUMP] = 32767;
+    /* P2, live: the two strings' detune, down and up (Q31) */
+    int32_t d = opz_mul_q31(opz_param_u16(params[OPZ_P_P2]) * DET_MAX, s->det << 23);
+    const int32_t det[3] = { 0, -d, d };
+    levels(s, s_pr, tilt, det, dith);
+    pairs_block(buf, s, s_pr);
 
-    fract32 dl, dr;
-    opz_voice_gains(&s->gains, params, s->amp, opz_key_gain(inc), &dl, &dr);
+    fract32 dl, dr, amp = s->amp;
+    if (s->ramp) amp = (amp >> 2) * (4 - --s->ramp);
+    opz_voice_gains(&s->gains, params, amp, opz_key_gain(inc), &dl, &dr);
     OPZ_ADSR_LEVEL(env) = out_block(out, buf, s, env, dl, dr);
 }
 
