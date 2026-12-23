@@ -1,7 +1,7 @@
 {
   "name": "bluedwarf",
   "kind": "synth",
-  "summary": "Blue-sky digital pads, keys and arps: stacked stereo saws, a tearing virtual sync and a rubbery filter.",
+  "summary": "What's left of a nova: drifting pads, rubbery keys and the odd howl.",
   "memoryslot": 69,
   "engine_version": 1,
   "plug": {
@@ -20,5 +20,54 @@
   "cflags": [
     "-mspecld-anomaly",
     "-mcsync-anomaly"
-  ]
+  ],
+  "doc": {
+    "type": "elastic starlight",
+    "p1": {
+      "text": "From one soft saw to a wide stack of five, then a tearing sync.",
+      "zones": [
+        {
+          "to": 63,
+          "name": "soft"
+        },
+        {
+          "to": 160,
+          "name": "stack"
+        },
+        {
+          "to": 255,
+          "name": "sync"
+        }
+      ]
+    },
+    "p2": {
+      "text": "The filter swells with the envelope, then snaps open on each note.",
+      "zones": [
+        {
+          "to": 128,
+          "name": "swell"
+        },
+        {
+          "to": 255,
+          "name": "snap"
+        }
+      ]
+    },
+    "knobs": {
+      "filter": {
+        "text": "Low-pass cutoff, then a high-pass with the low-pass open.",
+        "zones": [
+          {
+            "to": 128,
+            "name": "low-pass"
+          },
+          {
+            "to": 255,
+            "name": "high-pass"
+          }
+        ]
+      }
+    },
+    "keys": false
+  }
 }
