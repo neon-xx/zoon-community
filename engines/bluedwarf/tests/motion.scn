@@ -1,0 +1,22 @@
+# bluedwarf: P2 still, swell, snap, at the stack and at the sync; legato slides without a snap.
+tempo 110
+steps 40
+tail 2
+track lead
+preset 110 0 0 120 200 40 0 0 100 60 128 128 0 128 100 255 0 0
+note 0 C3 3 100
+param p2 128 4
+note 4 C3 3 100
+param p2 255 8
+note 8 C3 3 100
+note 12 C3 3 40
+param p1 255 16
+note 16 C3 3 120
+note 20 G4 3 120
+param note_style 200 24
+param portamento 60 24
+note 24 C3 5 110
+note 28 G3 4 110
+note 31 C4 4 110
+expect sound 0 34
+expect idle 46

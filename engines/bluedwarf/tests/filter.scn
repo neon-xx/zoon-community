@@ -1,0 +1,16 @@
+# bluedwarf: the filter knob end to end under resonance, full resonance, extremes of pitch.
+tempo 120
+steps 40
+tail 2
+track chord
+preset 128 0 0 120 255 40 0 0 0 100 128 128 0 128 100 255 0 0
+sweep filter 0 255 0 15
+note 0 C3 16 100
+note 0 G3 16 100
+param resonance 255 18
+sweep filter 20 200 18 30
+note 18 C2 12 127
+note 32 0 3 127
+note 34 127 3 127
+expect sound 0 30
+expect idle 48

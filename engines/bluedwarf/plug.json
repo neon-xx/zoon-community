@@ -1,0 +1,24 @@
+{
+  "name": "bluedwarf",
+  "kind": "synth",
+  "summary": "Blue-sky digital pads, keys and arps: stacked stereo saws, a tearing virtual sync and a rubbery filter.",
+  "memoryslot": 69,
+  "engine_version": 1,
+  "plug": {
+    "id": 62504,
+    "version": 1,
+    "name": "bluedwarf",
+    "trackmask": 240,
+    "flags": 4,
+    "parameter_names": [
+      "shape",
+      "motion"
+    ]
+  },
+  "presets": "presets.json",
+  "author": "neon-xx",
+  "cflags": [
+    "-mspecld-anomaly",
+    "-mcsync-anomaly"
+  ]
+}

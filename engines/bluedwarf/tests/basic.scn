@@ -1,0 +1,16 @@
+# bluedwarf: notes across the range on the lead track, every voice freed, one voice's peak.
+tempo 120
+steps 16
+tail 2
+track lead
+preset 110 60 0 120 220 40 0 0 128 0 128 200 0 128 100 255 0 0
+note 0 C1 2 100
+note 2 C2 2 127
+note 4 C3 2 100
+note 6 G4 2 127
+note 8 C5 2 60
+note 10 C7 2 100
+note 12 C8 2 100
+expect sound 0 13
+expect idle 22
+expect voice_peak_below -6

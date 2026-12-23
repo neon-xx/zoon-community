@@ -1,0 +1,38 @@
+# bluedwarf: P1 through its nine rows, then swept while a note holds.
+tempo 120
+steps 52
+tail 1.5
+track chord
+preset 0 0 0 120 255 40 0 0 128 0 128 128 0 128 100 255 0 0
+param p1 0 0
+note 0 C3 3 100
+note 0 G3 3 90
+param p1 32 4
+note 4 C4 3 100
+note 4 G4 3 90
+param p1 64 8
+note 8 C5 3 100
+note 8 G5 3 90
+param p1 96 12
+note 12 C3 3 100
+note 12 G3 3 90
+param p1 128 16
+note 16 C4 3 100
+note 16 G4 3 90
+param p1 160 20
+note 20 C5 3 100
+note 20 G5 3 90
+param p1 192 24
+note 24 C3 3 100
+note 24 G3 3 90
+param p1 224 28
+note 28 C4 3 100
+note 28 G4 3 90
+param p1 255 32
+note 32 C5 3 100
+note 32 G5 3 90
+sweep p1 255 0 38 44
+sweep p1 0 255 44 50
+note 36 C3 15 100
+expect sound 0 50
+expect idle 58
