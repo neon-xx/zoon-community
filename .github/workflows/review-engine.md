@@ -67,8 +67,14 @@ permissions:
   pull-requests: read
 
 tools:
+  # it reads with the GitHub tools and web_fetch, and posts through safe-outputs: no shell
+  bash: false
+  cli-proxy: false
   github:
     toolsets: [repos, pull_requests, actions]
+    # contributions come from forks, first-time GitHub users too: a public repository's default (approved) hides them.
+    # Everything in a pull request is untrusted (the prompt says so), and the agent can only post one review
+    min-integrity: none
   # reads a file whole, page by page: the GitHub tools cut a large one short
   web-fetch:
 

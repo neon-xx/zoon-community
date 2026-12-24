@@ -4,6 +4,7 @@
   "summary": "Chiptune invader, firing tracker arpeggios and laser sweeps.",
   "memoryslot": 63,
   "cflags": ["-mspecld-anomaly", "-mcsync-anomaly"],
+  "sdk_version": 1,
   "engine_version": 5,
   "plug": {
     "id": 62500,

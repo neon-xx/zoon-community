@@ -1,0 +1,29 @@
+# lucina: every knob at 0 and at 255 on the lowest and highest notes, bends past Nyquist, the envelope at its edges.
+tempo 120
+steps 32
+tail 1.5
+track chord
+preset 0 0 0 0 0 0 0 0 0 0 0 0 0 128 100 255 0 0
+note 0 C-1 4 1
+note 0 C4 4 127
+note 0 G9 4 127
+preset 255 255 255 255 255 255 255 255 255 255 255 255 0 128 100 255 0 0
+param attack 0 8
+param release 40 8
+note 8 C-1 6 127
+note 8 C5 6 127
+note 8 G9 6 127
+note 8 127 6 127
+bend 10 200
+bend 12 -200
+bend 14 0
+param filter 0 16
+param resonance 255 16
+param p2 255 16
+note 16 C-1 6 127
+note 16 C8 6 127
+param filter 112 24
+note 24 C9 4 127
+note 24 G9 4 127
+expect sound 8 14
+expect idle 45

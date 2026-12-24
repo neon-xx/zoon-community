@@ -1,0 +1,28 @@
+# lucina: every knob a player reaches swept under a held chord with pitch bends: P1, P2, filter, resonance, pan
+# (the chorus), level, attack and release, the LFO on P1.
+tempo 120
+steps 32
+tail 2.0
+track chord
+preset 0 0 10 80 220 60 0 0 60 40 128 128 0 128 100 255 0 0
+sweep p1 0 255 0 16
+sweep p2 0 255 0 16
+sweep filter 20 110 0 16
+sweep resonance 0 255 0 16
+sweep pan 0 255 0 16
+sweep level 60 255 0 16
+note 0 C3 14 90
+note 0 E3 14 90
+note 0 G3 14 90
+note 0 B3 14 90
+bend 6 200
+bend 10 -200
+bend 14 0
+param lfo_depth 255 16
+param lfo_speed 200 16
+param lfo_target 0 16
+note 16 C3 14 90
+note 16 G3 14 90
+expect sound 0 14
+expect sound 16 30
+expect idle 46
