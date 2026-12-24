@@ -132,7 +132,7 @@
  {
   "slot": 1,
   "index": 1,
-  "name": "fuzz lead",
+  "name": "growl lead",
   "default_octave": 0,
   "values": [
    200,
