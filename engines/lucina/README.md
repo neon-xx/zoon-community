@@ -10,6 +10,6 @@ The chorus rates and delays follow published measurements of the 1982 DCO polysy
 
 ## The name
 
-lucina is named after the Roman goddess Juno, in her aspect as Juno Lucina: "she who brings into the light" (from the Latin *lux*, light). It's also a nod to the Roland Juno synths whose sound inspired it.
+lucina is named after the Roman goddess Juno, in her aspect as Juno Lucina: "she who brings into the light" (from the Latin *lux*, light).
 
 by [@neon-xx](https://github.com/neon-xx)
