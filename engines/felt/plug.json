@@ -3,10 +3,14 @@
   "kind": "synth",
   "summary": "Hushed felt piano for late-night chords and soft basses, its strings drifting wide.",
   "memoryslot": 65,
-  "engine_version": 2,
+  "cflags": [
+    "-mspecld-anomaly",
+    "-mcsync-anomaly"
+  ],
+  "engine_version": 3,
   "plug": {
     "id": 62502,
-    "version": 2,
+    "version": 3,
     "name": "felt",
     "trackmask": 240,
     "flags": 0,

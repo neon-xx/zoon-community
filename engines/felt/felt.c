@@ -29,6 +29,9 @@
  * and 7 under a high one, where it is most of what says piano. Noise under 360 Hz (made at a quarter of the rate) and
  * the modes, each a little elsewhere on every key. The gains rise over 2 .. 4 blocks (3 .. 6 ms), the felt's contact.
  *
+ * No two strikes of a note are alike: the felt's hardness (as 10 of velocity either way), each oscillator's level (1 dB,
+ * the fundamental's half), the thump's (1.5 dB) and the detune vary with each, so a pattern doesn't repeat one sample.
+ *
  * Stereo: each pair's first oscillator left, its second right, then each side given half of the other.
  *
  * Partials stop at 7 kHz (e < 1); a note above that plays an octave down. The coefficients are dithered to 16 bits per
@@ -41,9 +44,10 @@
  * Loudness: at level 128 the presets within 0.8 dB of TE's synths' median on their track (K-weighted).
  *
  * CPU (`opz cycles`): 110 cycles per sample per voice, worst mean 113, worst block 135 (budget: target 150, sustained
- * 167, one block 188); version 1: 138, 148, 166. The soak's costliest render (140,000 blocks): 136.
+ * 167, one block 188).
  *
- * Status: in development; version 2 not yet on a device.
+ * Built with -mspecld-anomaly and -mcsync-anomaly (plug.json cflags, dev/docs/engines.md rule 10). s_pr is written by a
+ * hardware loop in the slot, external memory: a CSYNC follows it (rule 12).
  */
 #include "opz_dsp.h"
 #include "opz_engine.h"
@@ -246,7 +250,15 @@ static int32_t key_at(const uint8_t *row, int c, int f)
     return row[c] + (((row[c + KC] - row[c]) * f * 5462) >> 16);                   /* f / 12 */
 }
 
-/* A note's oscillators from rest: levels, decays, the thump. From onNoteOn, the render skipping the voice. */
+/* The next draw of a strike's variation: -n .. n. */
+static inline int32_t vary(uint32_t *seed, int32_t n)
+{
+    *seed = *seed * 1664525u + 1013904223u;
+    return (int32_t)(((*seed >> 16) * (uint32_t)(2 * n + 1)) >> 16) - n;
+}
+
+/* A note's oscillators from rest: levels, decays, the thump. From onNoteOn, the render skipping the voice. No two strikes
+ * are alike: the felt's hardness, each oscillator's level, the thump's and the detune vary a little (at the same pitch). */
 __attribute__((noinline)) static void strike(State *s, int note, int vel, uint32_t p2)
 {
     int n = clampi(note - 28, 0, 83), o = (n * 171) >> 11, f = n - o * 12;           /* octave and semitone */
@@ -256,7 +268,9 @@ __attribute__((noinline)) static void strike(State *s, int note, int vel, uint32
     int32_t r1 = key_at(row, K_R1, f), r2 = key_at(row, K_R2, f);
     /* the second string's level: P2 brings it up, to a third of its gap */
     int32_t gap = (key_at(row, K_GAP, f) * (int32_t)(((98304u - p2) * 171u) >> 8)) >> 16;
-    int32_t th = key_at(row, K_THUMP, f);
+    uint32_t seed = s->dith + (uint32_t)note * 0x9e3779b9u;
+    int32_t soft = 100 - vel + vary(&seed, 10);
+    int32_t th = key_at(row, K_THUMP, f) + vary(&seed, 3);
     for (int i = 0; i < NS; i++) {
         int c = k_lay[lay][i], k = c & 15, m = i - k_modes[lay];
         int32_t h, r;
@@ -266,7 +280,7 @@ __attribute__((noinline)) static void strike(State *s, int note, int vel, uint32
             /* the modes a little elsewhere on every key */
             s->ec[i] = ((uint32_t)k_mode[m] * (HZ_EC + (((note * (5 + 2 * m)) & 15) - 8) * 1200)) & ~255u;
         } else {
-            h = key_at(row, k, f) + ((k * (100 - vel)) >> 4);                      /* softer: darker */
+            h = key_at(row, k, f) + ((k * soft * 3) >> 5) + vary(&seed, k ? 2 : 1);  /* softer: darker */
             r = r1 + (k >> 1);
             if (c & SECOND) {
                 h += gap;
@@ -281,7 +295,8 @@ __attribute__((noinline)) static void strike(State *s, int note, int vel, uint32
     }
     s->nz = level_q31(th);
     s->n1 = s->n2 = s->nv = 0;
-    s->det = (uint8_t)key_at(row, K_DET, f);
+    s->det = (uint8_t)clampi(key_at(row, K_DET, f) + vary(&seed, 24), 0, 255);
+    s->dith = seed;
     tune(s, opz_note_inc(note));
 }
 
@@ -488,6 +503,15 @@ __attribute__((noinline)) static void levels(State *s, Pair *p, const int16_t *t
     }
 }
 
+/* After a hardware loop storing to s_pr (the slot: external memory), before the OS or the next loop: a BF707 core can hang
+ * when an interrupt returns into such a loop, and a CSYNC after it cures that (dev/docs/engines.md rule 12). */
+static inline void csync(void)
+{
+#if defined(__bfin__)
+    __asm__ volatile("CSYNC;" ::: "memory");
+#endif
+}
+
 void render(fract32 *out, uint32_t pitch, int32_t pitchSlope, void *state, const uint32_t *params, ADSR *env)
 {
     State *s = state;
@@ -518,6 +542,7 @@ void render(fract32 *out, uint32_t pitch, int32_t pitchSlope, void *state, const
     int32_t d = opz_mul_q31(opz_param_u16(params[OPZ_P_P2]) * DET_MAX, s->det << 23);
     const int32_t det[3] = { 0, -d, d };
     levels(s, s_pr, tilt, det, dith);
+    csync();
     pairs_block(buf, s, s_pr);
 
     fract32 dl, dr, amp = s->amp;
