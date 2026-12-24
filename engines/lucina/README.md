@@ -8,4 +8,8 @@ An 80s DCO polysynth for the bass, lead, arp and chord tracks: a saw, a PWM puls
 
 The chorus rates and delays follow published measurements of the 1982 DCO polysynths' bucket-brigade chorus.
 
+## The name
+
+lucina is named after the Roman goddess Juno, in her aspect as Juno Lucina: "she who brings into the light" (from the Latin *lux*, light).
+
 by [@neon-xx](https://github.com/neon-xx)
